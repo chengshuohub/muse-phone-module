@@ -123,7 +123,7 @@ update_module_desc() { # $1=state $2=frpc_pid
   rm -f "$_ptmp"
 }
 
-# v5.8 断线通知 + 累计重连：已连接掉到连接中才算断线，手动停止不提醒；
+# 断线通知 + 累计重连：已连接掉到连接中才算断线，手动停止不提醒；
 # 通知 5 分钟最多一条（时间戳文件节流），开关 /data/adb/muse-disc-notify.conf（0=关，默认开）。
 disc_notify() {
   [ "$(cat /data/adb/muse-disc-notify.conf 2>/dev/null)" = "0" ] && return 0

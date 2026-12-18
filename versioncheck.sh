@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # 点版本号检测最新：真去读 GitHub 最新 Release 的 module.prop 的 version。
-# v5.9 改 @latest：CDN 中转源（jsDelivr）读最新 Release 标签，不再读 @main；
+# v1.0 改 @latest：CDN 中转源（jsDelivr）读最新 Release 标签，不再读 @main；
 # @main 分支文件会被 CDN 长时间缓存（曾缓存旧版号），@latest 跟随最新 Release。
 # 手机直连 GitHub 被墙、没开代理时也能测；中转源读不到再依次试
 # 用户自己配的中转域名、GitHub 直连、系统代理、本机常见代理端口。

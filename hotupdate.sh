@@ -73,7 +73,7 @@ start_service() {
 }
 
 # ---- 逐文件原子替换 ----
-# v5.0 用 cp -r 直接覆盖正在运行的 frpc 二进制：cp 原地截断写入，
+# 用 cp -r 直接覆盖正在运行的 frpc 二进制：cp 原地截断写入，
 # 运行中的可执行文件不许写（Text file busy），整批覆盖判失败回滚。
 # 现在：先停服务，再逐个文件 cp 到同目录临时文件 + mv 改名替换
 # （换 inode，运行中/刚停的程序都不受影响）；失败原因写进日志，不再吞掉。
@@ -164,7 +164,7 @@ apply_dir() {
     : > "$_manifest"; rm -rf "$_bak"; mkdir -p "$_bak"
   fi
   set_status 40 "覆盖新版文件"
-  # 先停服务再覆盖：frpc 正在运行时覆盖它的二进制必失败（v5.0 就是栽在这）
+  # 先停服务再覆盖：frpc 正在运行时覆盖它的二进制必失败（就是栽在这）
   stop_service
   if ! copy_tree "$_src" "$LIVE" 1; then
     log_h "❌ 覆盖新版文件失败，正在回滚旧版（原因：$(tail -n 1 "$ERRLOG" 2>/dev/null)）"
