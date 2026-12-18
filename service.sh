@@ -16,8 +16,6 @@ TUNNEL_STATUS=/data/adb/muse-tunnel.status
 ADB_STATUS=/data/adb/muse-adb.status
 REASON_FILE=/data/adb/muse-tunnel.reason
 SUP_WATCH=""
-SCREEN_STATUS=/data/adb/muse-screen.status
-SCREEN_LOG=/data/adb/muse-screen-frpc.log
 
 now_s() { date +%s 2>/dev/null; }
 log_a() { echo "$(date '+%F %T') $1" >> "$LOG"; }
@@ -325,7 +323,7 @@ config_fp() {
   cat /data/adb/muse-server.conf /data/adb/muse-switch.conf \
       /data/adb/muse-defports.conf /data/adb/muse-scan-ports.conf \
       /data/adb/muse-ports.conf /data/adb/muse-relay.conf \
-      /data/adb/tunnel.net "$MODDIR/frpc.toml" "$MODDIR/frpc-screen.toml" 2>/dev/null | cksum
+      "$MODDIR/frpc.toml" 2>/dev/null | cksum
 }
 # Cloudflare 中转开关（工具页保存至 muse-relay.conf，gen.sh 生成 wss 配置）：
 # 状态判定要认中转端口（默认 443），无法仍盯着直连隧道端口判已连接。
@@ -346,27 +344,20 @@ peer_port() {
 # 三者齐全方视为 connected；仅有进程/仅有连接都只是 connecting，不报假已连接。
 frpc_pid() {
   for _p in $(pidof frpc 2>/dev/null); do
-    _cmd=$(tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null)
-    case "$_cmd" in *frpc-screen.toml*) continue;; *frpc.toml*) printf '%s' "$_p"; return 0;; esac
+    if tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -q frpc; then
+      printf '%s' "$_p"
+      return 0
+    fi
   done
+  # pidof 找不到时退回状态文件里记的 pid（仍校验进程确实是 frpc）
   _p=$(grep '^pid=' "$TUNNEL_STATUS" 2>/dev/null | head -n 1 | cut -d= -f2-)
   case "$_p" in ''|*[!0-9]*) return 1;; esac
-  if [ -d "/proc/$_p" ]; then
-    _cmd=$(tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null)
-    case "$_cmd" in *frpc-screen.toml*) return 1;; *frpc.toml*) printf '%s' "$_p"; return 0;; esac
+  if [ -d "/proc/$_p" ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -q frpc; then
+    printf '%s' "$_p"
+    return 0
   fi
   return 1
 }
-screen_frpc_pid() {
-  for _p in $(pidof frpc 2>/dev/null); do
-    _cmd=$(tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null)
-    case "$_cmd" in *frpc-screen.toml*) printf '%s' "$_p"; return 0;; esac
-  done
-  return 1
-}
-kill_main_frpc() { _p=$(frpc_pid); [ -n "$_p" ] && kill "$_p" 2>/dev/null; return 0; }
-kill_screen_frpc() { _p=$(screen_frpc_pid); [ -n "$_p" ] && kill "$_p" 2>/dev/null; return 0; }
-kill_all_frpc() { kill_main_frpc; kill_screen_frpc; return 0; }
 # worker 绑定启动时的 supervisor：supervisor 被杀（kill -9/OOM）时 worker
 # 自己退出，不当孤儿和新 supervisor 的 worker 双跑。guardian 把当前
 # supervisor pid 写在锁目录里，worker 启动时认领并只盯这一个 pid。
@@ -555,7 +546,7 @@ net_fingerprint() {
 }
 frpc_watcher() { # $1=frpc pid $2=日志偏移 $3=配置指纹 $4=重启标记
   _fpid=$1; _offset=$2; _fp=$3; _rst=$4
-  _watch_start=$(now_s); _last_ok=$_watch_start; _netmode0=$(net_mode)
+  _watch_start=$(now_s); _last_ok=$_watch_start
   _net_fp0=$(net_fingerprint)
   while kill -0 "$_fpid" 2>/dev/null; do
     if ! supervisor_alive; then
@@ -566,9 +557,6 @@ frpc_watcher() { # $1=frpc pid $2=日志偏移 $3=配置指纹 $4=重启标记
     fi
     if [ "$(restart_mark)" != "$_rst" ]; then
       echo restart > "$REASON_FILE"; kill "$_fpid" 2>/dev/null; return 0
-    fi
-    if [ "$(net_mode)" != "$_netmode0" ]; then
-      echo netmode > "$REASON_FILE"; kill "$_fpid" 2>/dev/null; return 0
     fi
     if [ "$(config_fp)" != "$_fp" ]; then
       echo config > "$REASON_FILE"; kill "$_fpid" 2>/dev/null; return 0
@@ -711,15 +699,6 @@ tunnel_worker() {
         log_t "隧道已按手动操作重启，重连次数已重置为 0，不发送连接中断通知"
         write_tunnel_status connecting "正在重启隧道" ""
         sleep 2; continue;;
-      netmode)
-        backoff=2
-        log_t "网络连接模式已变更（当前：$(net_mode)），按新模式重新判定连接"
-        if [ "$(net_mode)" = wifi ] && ! wifi_ok; then
-          write_tunnel_status waiting_wifi "仅 WiFi 模式，当前未连接 WiFi，等待 WiFi 后自动连接" ""
-        else
-          write_tunnel_status connecting "网络连接模式已变更，正在重新连接服务器" ""
-        fi
-        sleep 1; continue;;
       config)
         backoff=2
         log_t "隧道因配置变更主动重启，不发送连接中断通知"
@@ -873,101 +852,33 @@ notify_worker() {
   done
 }
 
-# ---- 跨设备实时画面 worker ----
-# 本机画面服务仅绑定 127.0.0.1:18770；独立 frpc 仅转发该端口至服务器公开 18770。
-# 主隧道其他转发不进入独立配置。开关关闭、密码未设置、隧道停止、仅 WiFi 且未连 WiFi
-# 时同时停止本机画面服务与独立 frpc，公开入口随即关闭。
-write_screen_status() { # $1=entry $2=detail $3=pid
-  _tmp=$(mktemp /data/adb/.muse-screen.status.XXXXXX 2>/dev/null) || _tmp=$SCREEN_STATUS.tmp.$$
-  {
-    echo "entry=$1"
-    echo "detail=$(clean_val "$2")"
-    echo "pid=$3"
-    echo "updated=$(now_s)"
-  } > "$_tmp" 2>/dev/null && mv "$_tmp" "$SCREEN_STATUS" 2>/dev/null
-  rm -f "$_tmp"
-}
-screen_switch_on() {
-  [ -f /data/adb/muse-switch.conf ] || return 1
-  while read -r _k _v _extra; do
-    [ "$_k" = screen ] && [ "$_v" = 1 ] && return 0
-  done < /data/adb/muse-switch.conf
-  return 1
-}
-screen_gateway_ready() {
-  [ -s "$MODDIR/frpc-screen.toml" ] || return 1
-  grep -q '^name = "screen"$' "$MODDIR/frpc-screen.toml" 2>/dev/null || return 1
-  grep -q '^remotePort = 18770$' "$MODDIR/frpc-screen.toml" 2>/dev/null || return 1
-  ! grep -Fqx 'auth.token = ""' "$MODDIR/frpc-screen.toml" 2>/dev/null
-}
+# ---- 跨设备实时画面 worker（开关 screen=1 且已设置访问密码时运行）----
 screen_worker() {
-  SCREEN_FRPC_PID=""; SCREEN_LOG_OFFSET=0; SCREEN_CFG_FP=""
-  trap '[ -n "$SCREEN_FRPC_PID" ] && kill "$SCREEN_FRPC_PID" 2>/dev/null; kill_screen_frpc; sh "$MODDIR/screen.sh" stop >/dev/null 2>&1; exit 0' TERM INT
+  trap 'exit 0' TERM INT
   SUP_WATCH=$(claim_supervisor)
   while true; do
-    supervisor_alive || { kill_screen_frpc; sh "$MODDIR/screen.sh" stop >/dev/null 2>&1; exit 0; }
-    _desired=1; _entry=connecting; _detail="独立画面入口正在连接"
-    if ! screen_switch_on; then _desired=0; _entry=off; _detail="跨设备实时画面未开启";
-    elif [ ! -s /data/adb/muse-screen/pass.hash ]; then _desired=0; _entry=missing_password; _detail="访问密码尚未设置";
-    elif [ -f /data/adb/tunnel.stop ]; then _desired=0; _entry=stopped; _detail="隧道已停止，公开画面入口已关闭";
-    elif [ "$(net_mode)" = wifi ] && ! wifi_ok; then _desired=0; _entry=waiting_wifi; _detail="仅 WiFi 模式且当前未连接 WiFi，公开画面入口已关闭";
-    elif ! auth_ok; then _desired=0; _entry=unauthenticated; _detail="服务器尚未完成认证";
-    elif ! screen_gateway_ready; then _desired=0; _entry=missing_gateway; _detail="服务器独立画面入口尚未部署，请重新执行一键部署";
+    supervisor_alive || exit 0
+    _screen_on=0
+    if [ -f /data/adb/muse-switch.conf ]; then
+      while read -r _k _v _extra; do
+        [ "$_k" = screen ] && [ "$_v" = 1 ] && _screen_on=1
+      done < /data/adb/muse-switch.conf
     fi
-    if [ "$_desired" != 1 ]; then
-      [ -n "$SCREEN_FRPC_PID" ] && kill "$SCREEN_FRPC_PID" 2>/dev/null
-      SCREEN_FRPC_PID=""; kill_screen_frpc
-      sh "$MODDIR/screen.sh" stop >/dev/null 2>&1
-      write_screen_status "$_entry" "$_detail" ""
-      sleep 5; continue
-    fi
-    if [ "$(sh "$MODDIR/screen.sh" status 2>/dev/null)" != running ]; then
-      sh "$MODDIR/screen.sh" start >/dev/null 2>&1
-    fi
-    if [ "$(sh "$MODDIR/screen.sh" status 2>/dev/null)" != running ]; then
-      [ -n "$SCREEN_FRPC_PID" ] && kill "$SCREEN_FRPC_PID" 2>/dev/null; SCREEN_FRPC_PID=""; kill_screen_frpc
-      write_screen_status failed "本机画面服务启动失败，公开入口未开启" ""
-      sleep 10; continue
-    fi
-    _cfg_fp=$(cat "$MODDIR/frpc-screen.toml" /data/adb/muse-server.conf /data/adb/tunnel.net 2>/dev/null | cksum)
-    if [ -n "$SCREEN_FRPC_PID" ] && ! kill -0 "$SCREEN_FRPC_PID" 2>/dev/null; then SCREEN_FRPC_PID=""; fi
-    if [ -n "$SCREEN_FRPC_PID" ] && [ "$_cfg_fp" != "$SCREEN_CFG_FP" ]; then
-      kill "$SCREEN_FRPC_PID" 2>/dev/null; SCREEN_FRPC_PID=""
-    fi
-    if [ -z "$SCREEN_FRPC_PID" ]; then
-      # 清理可能残留的独立 frpc，避免重复注册同一公开端口
-      kill_screen_frpc; sleep 1
-      sh "$MODDIR/gen.sh" >> "$TLOG" 2>&1
-      if ! screen_gateway_ready; then
-        write_screen_status missing_gateway "服务器独立画面入口尚未部署，请重新执行一键部署" ""
-        sleep 10; continue
+    if [ "$_screen_on" = 1 ] && [ -s /data/adb/muse-screen/pass.hash ]; then
+      if [ "$(sh "$MODDIR/screen.sh" status 2>/dev/null)" != running ]; then
+        sh "$MODDIR/screen.sh" start >/dev/null 2>&1
       fi
-      rotate_log "$SCREEN_LOG"
-      SCREEN_LOG_OFFSET=$(wc -l < "$SCREEN_LOG" 2>/dev/null | tr -d ' ')
-      case "$SCREEN_LOG_OFFSET" in ''|*[!0-9]*) SCREEN_LOG_OFFSET=0;; esac
-      SCREEN_LOG_OFFSET=$((SCREEN_LOG_OFFSET+1))
-      echo "$(date '+%F %T') 独立画面入口启动" >> "$SCREEN_LOG"
-      "$MODDIR/frpc" -c "$MODDIR/frpc-screen.toml" >> "$SCREEN_LOG" 2>&1 &
-      SCREEN_FRPC_PID=$!
-      SCREEN_CFG_FP=$_cfg_fp
-      write_screen_status connecting "独立画面入口正在连接服务器" "$SCREEN_FRPC_PID"
-      sleep 3; continue
-    fi
-    if tail -n "+$SCREEN_LOG_OFFSET" "$SCREEN_LOG" 2>/dev/null | grep -Eq '\[screen\] start proxy success|proxy added: \[screen\]'; then
-      write_screen_status registered "独立画面入口已注册，服务器公开端口 18770 已开启" "$SCREEN_FRPC_PID"
-    elif tail -n "+$SCREEN_LOG_OFFSET" "$SCREEN_LOG" 2>/dev/null | grep -Eqi 'auth.*fail|token.*(invalid|mismatch)|login.*fail|start error|new proxy.*fail|port already used|bind.*18770.*fail'; then
-      write_screen_status failed "独立画面入口注册失败，请检查服务器 17001/18770 端口与防火墙后重新部署" "$SCREEN_FRPC_PID"
     else
-      write_screen_status connecting "独立画面入口正在连接服务器" "$SCREEN_FRPC_PID"
+      sh "$MODDIR/screen.sh" stop >/dev/null 2>&1
     fi
-    sleep 5
+    sleep 10
   done
 }
 
 # ---- supervisor：拉起并看守两个 worker；锁被他人拿走就退出（42=不要重启）----
 supervisor() {
   ADB_PID=""; TUN_PID=""; ROOT_PID=""; NOTIFY_PID=""; SCREEN_PID=""
-  trap '[ -n "$ADB_PID" ] && kill "$ADB_PID" 2>/dev/null; [ -n "$TUN_PID" ] && kill "$TUN_PID" 2>/dev/null; [ -n "$ROOT_PID" ] && kill "$ROOT_PID" 2>/dev/null; [ -n "$NOTIFY_PID" ] && kill "$NOTIFY_PID" 2>/dev/null; [ -n "$SCREEN_PID" ] && kill "$SCREEN_PID" 2>/dev/null; sh "$MODDIR/screen.sh" stop >/dev/null 2>&1; kill_all_frpc; write_tunnel_status stopped "服务已停止" ""; exit 0' TERM INT
+  trap '[ -n "$ADB_PID" ] && kill "$ADB_PID" 2>/dev/null; [ -n "$TUN_PID" ] && kill "$TUN_PID" 2>/dev/null; [ -n "$ROOT_PID" ] && kill "$ROOT_PID" 2>/dev/null; [ -n "$NOTIFY_PID" ] && kill "$NOTIFY_PID" 2>/dev/null; [ -n "$SCREEN_PID" ] && kill "$SCREEN_PID" 2>/dev/null; sh "$MODDIR/screen.sh" stop >/dev/null 2>&1; _fp=$(frpc_pid); [ -n "$_fp" ] && kill "$_fp" 2>/dev/null; write_tunnel_status stopped "服务已停止" ""; exit 0' TERM INT
   while [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ]; do sleep 2; done
   sleep 5
   rotate_log "$LOG"; rotate_log "$TLOG"
@@ -1088,76 +999,8 @@ print_status() {
   if relay_on; then echo "relay=cloudflare"; else echo "relay=direct"; fi
   echo "relay_host=$(relay_conf_val host)"
   if wifi_ok; then echo "wifi=ok"; else echo "wifi=no"; fi
-  echo "reconnects=$(reconnect_count)"
   echo "updated=$(now_s)"
 }
-
-
-# ---- 界面四项隧道控制：统一入口，标记原子写入并回读，进程真实终止 ----
-# restart：清除停止标记、写入重启标记、重连次数重置为 0、终止主/画面 frpc，守护按新进程重连。
-# stop：写入停止标记并终止主/画面 frpc；守护见停止标记不拉起，直至 restart 清除标记。
-# wifi/all：原子写入网络模式并终止当前 frpc，守护按新模式重新判定；仅 WiFi 且未连 WiFi 不连接。
-atomic_write_file() { # $1=path $2=content
-  _tmp=$1.tmp.$$
-  printf '%s' "$2" > "$_tmp" 2>/dev/null || { rm -f "$_tmp"; return 1; }
-  chmod 600 "$_tmp" 2>/dev/null || true
-  mv "$_tmp" "$1" 2>/dev/null || { rm -f "$_tmp"; return 1; }
-  [ "$(cat "$1" 2>/dev/null)" = "$(printf '%s' "$2" | sed 's/[[:space:]]*$//')" ]
-}
-control_tunnel() {
-  _action=$1; _old_pid=$(frpc_pid); _old_screen_pid=$(screen_frpc_pid)
-  case "$_action" in
-    restart)
-      rm -f /data/adb/tunnel.stop || return 1
-      _mark="$(now_s)-$$"
-      atomic_write_file /data/adb/muse-tunnel.restart "$_mark
-" || return 1
-      touch /data/adb/muse-reconnect.reset || return 1
-      atomic_write_file /data/adb/muse-reconnect.count "0
-" || return 1
-      kill_all_frpc
-      sh "$MODDIR/screen.sh" stop >/dev/null 2>&1
-      echo "result=restart_requested"
-      echo "old_pid=$_old_pid"
-      echo "old_screen_pid=$_old_screen_pid"
-      echo "reconnects=0"
-      echo "net_mode=$(net_mode)"
-      ;;
-    stop)
-      atomic_write_file /data/adb/tunnel.stop "stopped
-" || return 1
-      kill_all_frpc
-      sh "$MODDIR/screen.sh" stop >/dev/null 2>&1
-      write_tunnel_status stopped "已手动停止" ""
-      write_screen_status stopped "隧道已停止，公开画面入口已关闭" ""
-      echo "result=stop_requested"
-      echo "old_pid=$_old_pid"
-      echo "old_screen_pid=$_old_screen_pid"
-      echo "net_mode=$(net_mode)"
-      ;;
-    wifi|all)
-      atomic_write_file /data/adb/tunnel.net "$_action
-" || return 1
-      kill_all_frpc
-      sh "$MODDIR/screen.sh" stop >/dev/null 2>&1
-      if [ "$_action" = wifi ] && ! wifi_ok; then
-        write_tunnel_status waiting_wifi "仅 WiFi 模式，当前未连接 WiFi，等待 WiFi 后自动连接" ""
-      else
-        write_tunnel_status connecting "网络连接模式已变更，正在重新连接服务器" ""
-      fi
-      echo "result=netmode_saved"
-      echo "old_pid=$_old_pid"
-      echo "old_screen_pid=$_old_screen_pid"
-      echo "net_mode=$(net_mode)"
-      if wifi_ok; then echo "wifi=ok"; else echo "wifi=no"; fi
-      ;;
-    *) echo "result=invalid_action"; return 2;;
-  esac
-}
-if [ "$1" = control ]; then
-  control_tunnel "$2"
-  exit $?
-fi
 
 if [ "$1" = status ]; then
   print_status

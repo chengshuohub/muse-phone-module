@@ -129,27 +129,7 @@ REMOTE="LEGACY_OK=$LEGACY_OK
 $(cat <<'REMOTE_EOF'
 if [ "$(id -u)" != "0" ]; then echo "ERROR 当前账号不是 root（uid=$(id -u)），删不了服务和配置，请换 root 账号重试"; exit 1; fi
 MARK=/etc/frp/.muse-phone-managed
-stop_screen_frps(){
-  if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
-    systemctl stop muse-screen-frps 2>/dev/null || true
-    systemctl disable muse-screen-frps >/dev/null 2>&1 || true
-  fi
-  for _p in $(pgrep -x frps 2>/dev/null); do
-    if tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -q 'frps-screen.toml'; then kill "$_p" 2>/dev/null || true; fi
-  done
-  sleep 1
-  for _p in $(pgrep -x frps 2>/dev/null); do
-    if tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -q 'frps-screen.toml'; then kill -9 "$_p" 2>/dev/null || true; fi
-  done
-}
-screen_frps_running(){
-  for _p in $(pgrep -x frps 2>/dev/null); do
-    if tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -q 'frps-screen.toml'; then return 0; fi
-  done
-  return 1
-}
 stop_frps(){
-  stop_screen_frps
   if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
     systemctl stop frps 2>/dev/null || true
     systemctl disable frps >/dev/null 2>&1 || true
@@ -163,9 +143,6 @@ if [ -f "$MARK" ]; then
   BAK_SVC=$(grep '^backup-service=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
   INSTALLED=$(grep '^frps-installed-by-module=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
   MODE=$(grep '^service-mode=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
-  BAK_SCREEN_CFG=$(grep '^backup-screen-config=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
-  BAK_SCREEN_SVC=$(grep '^backup-screen-service=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
-  SCREEN_MODE=$(grep '^screen-service-mode=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
   echo "停止隧道服务 frps…"
   stop_frps
   RESTORED_CFG=""; RESTORED_SVC=""
@@ -181,20 +158,6 @@ if [ -f "$MARK" ]; then
     [ -n "$BAK_CFG" ] && echo "警告：标记里记录的原配置备份 $BAK_CFG 不存在，无法恢复"
     rm -f /etc/frp/frps.toml
   fi
-  RESTORED_SCREEN_CFG=""; RESTORED_SCREEN_SVC=""
-  if [ -n "$BAK_SCREEN_SVC" ] && [ -f "$BAK_SCREEN_SVC" ]; then
-    mv "$BAK_SCREEN_SVC" /etc/systemd/system/muse-screen-frps.service && RESTORED_SCREEN_SVC=1 && echo "已恢复部署前的原画面入口服务文件"
-  else
-    [ -n "$BAK_SCREEN_SVC" ] && echo "警告：标记里记录的原画面入口服务文件备份 $BAK_SCREEN_SVC 不存在，无法恢复"
-    rm -f /etc/systemd/system/muse-screen-frps.service
-  fi
-  if [ -n "$BAK_SCREEN_CFG" ] && [ -f "$BAK_SCREEN_CFG" ]; then
-    mv "$BAK_SCREEN_CFG" /etc/frp/frps-screen.toml && RESTORED_SCREEN_CFG=1 && echo "已恢复部署前的原画面入口配置"
-  else
-    [ -n "$BAK_SCREEN_CFG" ] && echo "警告：标记里记录的原画面入口配置备份 $BAK_SCREEN_CFG 不存在，无法恢复"
-    rm -f /etc/frp/frps-screen.toml
-  fi
-  if [ "$SCREEN_MODE" = "nohup" ]; then rm -f /var/log/muse-screen-frps.log; fi
   rm -f "$MARK"
   # 程序只删本模块下载并安装的；服务器原有的 frps 程序保留
   if [ "$INSTALLED" = "1" ]; then rm -f /usr/local/bin/frps; fi
@@ -203,11 +166,6 @@ if [ -f "$MARK" ]; then
   if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
     systemctl daemon-reload 2>/dev/null || true
     systemctl reset-failed frps 2>/dev/null || true
-    systemctl reset-failed muse-screen-frps 2>/dev/null || true
-    if [ -n "$RESTORED_SCREEN_SVC" ]; then
-      systemctl enable muse-screen-frps >/dev/null 2>&1 || true
-      systemctl restart muse-screen-frps 2>/dev/null || echo "警告：原画面入口服务文件已恢复，但未能启动，请在服务器上手动检查"
-    fi
     if [ -n "$RESTORED_SVC" ]; then
       systemctl enable frps >/dev/null 2>&1 || true
       systemctl restart frps 2>/dev/null || echo "警告：原 frps 服务文件已恢复，但未能启动，请在服务器上手动检查"
@@ -217,8 +175,6 @@ if [ -f "$MARK" ]; then
   if [ -e "$MARK" ]; then echo "ERROR 本模块标记未删除"; exit 1; fi
   if [ -z "$RESTORED_CFG" ] && [ -e /etc/frp/frps.toml ]; then echo "ERROR 本模块配置未完全删除"; exit 1; fi
   if [ -z "$RESTORED_SVC" ] && pgrep -x frps >/dev/null 2>&1; then echo "ERROR frps 进程仍在，未停止"; exit 1; fi
-  if [ -z "$RESTORED_SCREEN_CFG" ] && [ -e /etc/frp/frps-screen.toml ]; then echo "ERROR 独立画面入口配置未完全删除"; exit 1; fi
-  if [ -z "$RESTORED_SCREEN_SVC" ] && screen_frps_running; then echo "ERROR 独立画面入口进程仍在，未停止"; exit 1; fi
   echo MUSE_UNINSTALL_OK
   exit 0
 fi
@@ -248,9 +204,6 @@ if [ -f /etc/frp/frps.toml ]; then
     echo "frps 配置不是本模块格式，保留未删"
   fi
 fi
-if [ -f /etc/systemd/system/muse-screen-frps.service ] && grep -q 'frps-screen.toml' /etc/systemd/system/muse-screen-frps.service; then rm -f /etc/systemd/system/muse-screen-frps.service; fi
-if [ -f /etc/frp/frps-screen.toml ] && grep -q 'allowPorts.*18770' /etc/frp/frps-screen.toml; then rm -f /etc/frp/frps-screen.toml; fi
-rm -f /var/log/muse-screen-frps.log
 rmdir /etc/frp 2>/dev/null || true
 if pgrep -x frps >/dev/null 2>&1; then echo "ERROR frps 进程仍在，未停止"; exit 1; fi
 echo MUSE_UNINSTALL_OK
@@ -274,13 +227,9 @@ if [ $RC -eq 0 ] && printf '%s\n' "$OUT" | grep -qx MUSE_UNINSTALL_OK; then
   rm -f /data/adb/muse-server.conf /data/adb/muse-server-info.conf || _local_ok=0
   # frpc.toml 里仍存着服务器地址和密钥明文，必须一并清成占位配置，无法只删除认证文件
   printf 'serverAddr = "127.0.0.1"\nserverPort = 7000\nloginFailExit = false\nauth.method = "token"\nauth.token = ""\n' > "$MODDIR/frpc.toml" 2>/dev/null || _local_ok=0
-  printf 'serverAddr = "127.0.0.1"\nserverPort = 17001\nloginFailExit = false\nauth.method = "token"\nauth.token = ""\n' > "$MODDIR/frpc-screen.toml" 2>/dev/null || _local_ok=0
-  chmod 600 "$MODDIR/frpc.toml" "$MODDIR/frpc-screen.toml" 2>/dev/null || _local_ok=0
+  chmod 600 "$MODDIR/frpc.toml" 2>/dev/null || _local_ok=0
   [ ! -e /data/adb/muse-server.conf ] || _local_ok=0
   grep -Fqx 'auth.token = ""' "$MODDIR/frpc.toml" 2>/dev/null || _local_ok=0
-  grep -Fqx 'auth.token = ""' "$MODDIR/frpc-screen.toml" 2>/dev/null || _local_ok=0
-  rm -rf /data/adb/muse-screen || _local_ok=0
-  rm -f /data/adb/muse-screen.status /data/adb/muse-screen-frpc.log
   rm -f /data/adb/tunnel.stop \
         /data/adb/muse-deploy.status /data/adb/muse-deploy.log /data/adb/muse-deploy.out \
         /data/adb/muse-login.status /data/adb/muse-login.log \
