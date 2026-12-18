@@ -194,11 +194,11 @@ button{background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--
 <div id="totalprog"><div class="tp-row"><span id="totalproglabel">正在处理</span><span id="totalprogpct">0%</span></div><div class="tp-track"><div id="totalprogbar"></div></div></div>
 <div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>供 Muse 远程操作本设备</p><span class="ver" id="verBadge" title="点击检测是否为最新版本" onclick="checkLatest()">v1.3 · 点击检测更新</span><div id="vermsg"></div></div>
 <div class="tabs">
-<div class="tab active" onclick="showTab(0,this)"><i>●</i>状态</div>
-<div class="tab" onclick="showTab(1,this)"><i>⇄</i>连接</div>
-<div class="tab" onclick="showTab(2,this)"><i>◎</i>控制</div>
-<div class="tab" onclick="showTab(3,this)"><i>⚙</i>工具</div>
-<div class="tab" onclick="showTab(4,this)"><i>☰</i>日志</div><div class="tab" onclick="showTab(5,this)"><i>?</i>说明</div>
+<div class="tab active" data-tab="0" onclick="showTab(0,this)"><i>●</i>状态</div>
+<div class="tab" data-tab="1" onclick="showTab(1,this)"><i>⇄</i>连接</div>
+<div class="tab" data-tab="2" onclick="showTab(2,this)"><i>◎</i>控制</div>
+<div class="tab" data-tab="3" onclick="showTab(3,this)"><i>⚙</i>工具</div>
+<div class="tab" data-tab="4" onclick="showTab(4,this)"><i>☰</i>日志</div><div class="tab" data-tab="5" onclick="showTab(5,this)"><i>?</i>说明</div>
 </div>
 <div class="page active" id="page0"><div class="card" id="authcard" style="display:none"><h2><span class="ic">🔐</span>服务器认证</h2><div id="authnote" style="color:#fbbf24;font-size:13px;line-height:1.7;margin-bottom:10px"></div><button id="authretry" onclick="checkAuth()" style="display:none;margin-bottom:12px;background:linear-gradient(135deg,#64748b,#475569)">重新读取认证配置</button>
 <div class="wzprog" id="wzprog">
@@ -270,6 +270,11 @@ button{background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--
 <div class="card" data-subcat="1-ports" style="display:none"><h2><span class="ic">🔌</span>端口<button class="refreshbtn" onclick="loadPortCfg(true)">↻ 刷新</button></h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">全部端口在同一列表中管理：上方为常用服务，下方为扫描发现的其他服务。勾选需供 Muse 使用的服务后，点击下方「保存全部端口」统一生效。设备操作为必需项；远程桌面、命令行等高风险服务如无需要，请勿开启。</p>
 <h2 style="font-size:15px"><span class="ic">✅</span>常用服务</h2>
 <div id="portswitch"></div><div id="switchmsg" style="text-align:center;color:#4ade80;font-size:13px;margin-top:10px"></div>
+</div>
+</div><div class="page gated" id="page2"><div class="subnav" id="subnav2"><button class="active" data-sub="screen" onclick="showSub(2,'screen',this)">画面</button><button data-sub="tools" onclick="showSub(2,'tools',this)">工具</button></div>
+<div class="card" data-subcat="2-screen"><h2><span class="ic">🖥️</span>远程控制</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">点击「截图」查看屏幕；点击截图任意位置，本设备将同步执行点按。</p>
+<div class="grid"><button onclick="shot()">截图</button><button id="livebtn" onclick="liveShot()" style="background:linear-gradient(135deg,#22c55e,#16a34a)">实时画面</button></div><img id="shotimg" style="width:100%;border-radius:12px;margin-top:10px;display:none" onclick="tapShot(event)"><button id="shotclose" onclick="stopLive()" style="display:none;margin-top:10px;background:linear-gradient(135deg,#64748b,#475569)">关闭画面</button><div class="livebar" id="livebar"><span>● 实时画面</span><span id="livefps"></span></div><div id="shotmsg" style="text-align:center;color:#f87171;font-size:13px;margin-top:10px"></div>
+<div class="grid" style="margin-top:10px"><button onclick="key('KEYCODE_BACK')">返回</button><button onclick="key('KEYCODE_HOME')">主页</button></div>
 </div>
 <div class="card" data-subcat="2-tools" style="display:none"><h2><span class="ic">🧰</span>工具</h2><div class="grid">
 <button onclick="tool('wake')" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)">唤醒屏幕</button>
@@ -862,8 +867,10 @@ async function deploy(){
  }else{msg.style.color='#f87171';msg.textContent=st==='DEPLOY_FAIL'?'❌ 部署失败，留在本步，查看日志修复后再次点击部署':'❌ 界面等待超时（180 秒），后台可能仍在部署。请勿重复操作，稍后再次点击将继续等待上一次操作的结果';
   const lg=await exec('tail -20 /data/adb/muse-deploy.log 2>/dev/null');
   document.getElementById('deplog').textContent=(lg==='__TIMEOUT__'||lg.startsWith('__ERR__'))?'':lg;}}
-function showTab(i,el){if(!AUTHED){alert('请先完成认证向导四步');return;}if(i!==2)stopLive();CUR_TAB=i;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');document.querySelectorAll('.page').forEach((p,j)=>p.classList.toggle('active',i===j));if(i===4)loadLog();if(i===1)loadAdb();if(i===3){loadRootToggle();hotCheck();loadRelay();}}
-function showTabByIndex(i){const tabs=document.querySelectorAll('.tab');if(tabs[i])showTab(i,tabs[i]);}
+const CUR_SUB={0:'overview',1:'who',2:'screen'};
+function syncNav(i){document.querySelectorAll('.tab').forEach(t=>{const on=+t.dataset.tab===i;t.classList.toggle('active',on);t.setAttribute('aria-selected',on?'true':'false');});document.querySelectorAll('.page').forEach(pg=>pg.classList.toggle('active',pg.id==='page'+i));}
+function showTab(i,el){if(!AUTHED){alert('请先完成认证向导四步');return;}if(!document.getElementById('page'+i))return;if(i!==2)stopLive();CUR_TAB=i;syncNav(i);if(CUR_SUB[i])showSub(i,CUR_SUB[i]);if(i===3)showToolCat(CUR_TOOLCAT);if(i===4)loadLog();if(i===1)loadAdb();if(i===3){loadRootToggle();hotCheck();loadRelay();}}
+function showTabByIndex(i){showTab(i);}
 let CUR_TOOLCAT='look';
 function showToolCat(cat,btn){CUR_TOOLCAT=cat;document.querySelectorAll('.toolnavbtn').forEach(b=>b.classList.toggle('active',b.dataset.cat===cat));
  const page=document.getElementById('page3');if(!page)return;let cur='';
@@ -973,18 +980,23 @@ function humanLog(raw){
   else if(/connect to server error|connection.*(closed|reset|refused)|EOF|i\/o timeout|timeout.*connect/i.test(line))push(time+'❌ 连接已断开，正在自动重连…');
   else if((m=line.match(/\[(\w+)\]\s*start proxy success/)))push(time+'✅ '+(LOG_NAMES[m[1]]||m[1])+'通道已连通');
   else if((m=line.match(/proxy added:\s*\[([^\]]*)\]/))){const names=m[1].trim().split(/\s+/).filter(Boolean).map(x=>LOG_NAMES[x]||x);push(time+'✅ 转发已建立：'+names.join('、'));}
-  else if(/auth.*fail|token.*(invalid|mismatch)|login.*fail/i.test(line))push(time+'❌ 密钥不一致，无法连接服务器（重新认证尝试）');
-  else if(/start error|proxy.*error|new proxy.*fail/i.test(line))push(time+'⚠️ 有个转发未建启动，查看状态页哪个未连通');
+  else if(/auth.*fail|token.*(invalid|mismatch)|login.*fail/i.test(line))push(time+'❌ 密钥校验未通过，无法连接服务器，请重新完成认证');
+  else if(/start error|proxy.*error|new proxy.*fail/i.test(line))push(time+'⚠️ 部分端口转发未能建立，请在状态页查看未连通的服务');
   else if(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} /.test(line)&&!/client\/|proxy\/|service\.go|control\.go/.test(line))push(time+line.replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\s*/,''));
   // 其余英文原始行不展示，避免看不懂
  }
- return out.slice(-100).join('\n');
+ const merged=[];let chan=null;
+ for(const t of out){const cm=t.match(/^(\d{2}:\d{2} )?✅ (.+)通道已连通$/);
+  if(cm){if(chan&&chan.time===(cm[1]||'')){if(!chan.names.includes(cm[2]))chan.names.push(cm[2]);continue;}
+   chan={time:cm[1]||'',names:[cm[2]]};merged.push(chan);continue;}
+  chan=null;merged.push(t);}
+ return merged.map(t=>typeof t==='string'?t:t.time+'✅ 通道已连通：'+t.names.join('、')).slice(-100).join('\n');
 }
 async function loadLog(){
  const el=document.getElementById('log'),msg=document.getElementById('logmsg');
  const r=await execFull('tail -100 /data/adb/phone-tunnel.log 2>/dev/null',8000);
- if(r.timeout||r.chanErr){if(msg)msg.textContent='❌ 日志读取失败（执行通道无响应），点击「刷新日志」重试';return;}
- el.textContent=humanLog(r.out)||'暂时无异常记录，隧道仍未启动或刚启动';
+ if(r.timeout||r.chanErr){if(msg)msg.textContent='❌ 日志读取失败：执行通道无响应，请点击「刷新日志」重试';return;}
+ el.textContent=humanLog(r.out)||'暂无日志记录，隧道尚未启动或刚刚启动';
  if(msg)msg.textContent='已刷新 · '+new Date().toLocaleTimeString()+(r.err?' · 读取提示：'+r.err.trim().slice(0,120):'');
  el.scrollTop=el.scrollHeight;
 }
@@ -1912,7 +1924,7 @@ function applyTheme(){
 function setTheme(k,v){THEME[k]=v;try{localStorage.setItem('muse-theme',JSON.stringify(THEME));}catch(e){}applyTheme();const m=document.getElementById('thememsg');if(m)m.textContent='✅ 已生效，下次打开时自动恢复';}
 
 /* subcategories: only current subcategory shown */
-function showSub(page,sub,btn){
+function showSub(page,sub,btn){CUR_SUB[page]=sub;
  document.querySelectorAll('[data-subcat^="'+page+'-"]').forEach(el=>{el.style.display=(el.dataset.subcat===page+'-'+sub)?'':'none';});
  const nav=document.getElementById('subnav'+page);
  if(nav)nav.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.sub===sub));
