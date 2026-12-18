@@ -1346,7 +1346,7 @@ async function fetchLatestWeb(){
    clearTimeout(timer);if(!r.ok)return;
    const txt=await r.text();
    const m=kind==='release'?txt.match(/"tag_name"\s*:\s*"(v\d+\.\d+(?:\.\d+)?)"/):txt.match(/^version=(v\d+\.\d+(?:\.\d+)?)/m);
-   if(m){found++;if(!best||verCmp(m[1],best)>0)best=m[1];}
+   if(m){const curMajor=(verParts(CUR_VERSION)||[0])[0],candMajor=(verParts(m[1])||[0])[0];if(candMajor>curMajor+1)return;found++;if(!best||verCmp(m[1],best)>0)best=m[1];}
   }catch(e){}
  }));
  return best?{latest:best,sources:found}:null;
