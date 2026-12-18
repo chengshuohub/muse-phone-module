@@ -190,7 +190,7 @@ button{background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--
 .tutorial-btn{display:block;text-align:center;text-decoration:none;padding:13px;border-radius:14px;color:#fff;font-weight:800;font-size:15px;background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--accent3));margin-top:10px}
 </style></head><body class="locked">
 <div id="totalprog"><div class="tp-row"><span id="totalproglabel">正在处理</span><span id="totalprogpct">0%</span></div><div class="tp-track"><div id="totalprogbar"></div></div></div>
-<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>供 Muse 远程操作本设备</p><span class="ver" id="verBadge" title="点击检测是否为最新版本" onclick="checkLatest()">v1.9 · 点击检测更新</span><div id="vermsg"></div></div>
+<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>供 Muse 远程操作本设备</p><span class="ver" id="verBadge" title="点击检测是否为最新版本" onclick="checkLatest()">v1.7 · 点击检测更新</span><div id="vermsg"></div></div>
 <div class="tabs">
 <div class="tab active" data-tab="0" onclick="showTab(0,this)"><i>●</i>状态</div>
 <div class="tab" data-tab="1" onclick="showTab(1,this)"><i>⇄</i>连接</div>
@@ -1327,7 +1327,7 @@ async function saveRelay(){
  }finally{btn.disabled=false;setTimeout(load,1000);}
 }
 
-const CUR_VERSION='v1.9';
+const CUR_VERSION='v1.7';
 function verParts(v){const m=String(v||'').match(/(\d+)\.(\d+)(?:\.(\d+))?/);return m?[+m[1],+m[2],+(m[3]||0)]:null;}
 function verCmp(a,b){const x=verParts(a),y=verParts(b);if(!x||!y)return 0;for(let i=0;i<3;i++){if(x[i]!==y[i])return x[i]>y[i]?1:-1;}return 0;}
 let VER_CHECKING=false;

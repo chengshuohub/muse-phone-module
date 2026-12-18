@@ -1,4 +1,4 @@
-# Muse 手机助手（通用版）v1.9
+# Muse 手机助手（通用版）v1.7
 
 本模块供 Muse 远程操作已取得 Root 权限的 Android 设备。
 
