@@ -132,7 +132,7 @@ body.pureblack .scrollbox{background:#050505}
 .ngroup.open .ngarrow{transform:rotate(180deg)}
 </style></head><body class="locked">
 <div id="totalprog"><div class="tp-row"><span id="totalproglabel">处理中</span><span id="totalprogpct">0%</span></div><div class="tp-track"><div id="totalprogbar"></div></div></div>
-<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>让 Muse 操作这台手机</p><span class="ver">v5.2</span></div>
+<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>让 Muse 操作这台手机</p><span class="ver">v5.3</span></div>
 <div class="tabs">
 <div class="tab active" onclick="showTab(0,this)"><i>●</i>状态</div>
 <div class="tab" onclick="showTab(1,this)"><i>⇄</i>连接</div>
@@ -823,6 +823,17 @@ async function exec(cmd,ms){const r=await execFull(cmd,ms);
  return r.out;}
 const PORTS=[['操作手机',5555],['广告拦截管理',41227],['手机代理',7890],['代理控制页',9090]];
 let LOAD_BUSY=false,ADB_BUSY=false,REFRESH_BUSY=false;
+async function measureLatency(det){
+ const el=document.getElementById('latency');if(!el)return;
+ const r=await exec('sh /data/adb/modules/muse-phone/latency.sh 2>/dev/null',20000);
+ const el2=document.getElementById('latency');if(!el2)return;
+ const kv=execBad(r)?null:parseStatusKV(r);
+ const ms=kv&&/^\d+$/.test(kv.latency_ms||'')?+kv.latency_ms:null;
+ if(ms===null){el2.textContent='测不到（目标没响应）';return;}
+ const q=ms<100?'快':ms<300?'一般':ms<600?'较慢':'很慢';
+ const via=det&&det.relay==='cloudflare'?'，走中转绕行':'';
+ el2.textContent=ms+' 毫秒（'+q+via+'）';
+}
 async function load(){
  if(LOAD_BUSY||!AUTHED)return;LOAD_BUSY=true;try{
  const det=await tunnelStateDetail();
@@ -834,6 +845,7 @@ async function load(){
  '<div class="row"><span class="k">开机时长</span><span>'+(Number.isFinite(secs)?Math.floor(secs/3600)+' 小时 '+Math.floor(secs%3600/60)+' 分':'读不到')+'</span></div>'+
  '<div class="row"><span class="k">服务器</span><span id="srvinfo2">'+esc(SERVER_INFO||'已认证')+'</span></div>'+
  '<div class="row"><span class="k">连接方式</span><span>'+(det.relay==='cloudflare'?('☁️ Cloudflare 中转'+(det.relayHost?'（'+esc(det.relayHost)+'）':'')):'直连服务器')+'</span></div>'+
+ '<div class="row"><span class="k">隧道延迟</span><span id="latency">'+(connected?'测量中…':'隧道未连接')+'</span></div>'+
  (det.adbBlocked?'<div class="row"><span class="k">操作通道保护</span><span style="text-align:right;color:#f87171">⛔ 已拦截：'+esc(det.adbDetail)+'</span></div>':'')+
  (det.genConflict?'<div class="row"><span class="k">转发冲突</span><span style="text-align:right;color:#fbbf24">⚠️ 冲突项未转发：'+esc(det.genConflictText)+'</span></div>':'');
  // 端口「通」三条件：开关开着 + 本地在 127.0.0.1/全网监听 + 隧道已连接。缺一不报通。
@@ -874,6 +886,7 @@ async function load(){
    html+='<div class="row"><span>'+esc(name)+' <span class="k">手机'+esc(port)+' → 服务器'+esc(remote)+'</span></span><span class="badge'+(ok?'':' off2')+'">'+esc(label)+'</span></div>';
  }
  document.getElementById('ports').innerHTML=html||'<div class="row"><span class="k">没有已开启的转发，去「连接」页勾选保存</span></div>';
+ if(connected)measureLatency(det);
  }finally{LOAD_BUSY=false;}
 }
 
