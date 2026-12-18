@@ -141,10 +141,10 @@ if [ -n "${IP-}" ] && [ -x "$MODDIR/sshproxy" ]; then
   esac
 fi
 [ -n "${LOG-}" ] && [ -n "${IP-}" ] && echo "SSH 连接方式：$SSH_ROUTE" >> "$LOG" 2>/dev/null
-# 主机指纹：首次连接记录到本模块 known_hosts（600），之后每次校验；
-# 指纹变了（服务器重装或中间人）ssh 直接拒绝，调用方按「指纹变更」分类报错，
-# 不再 StrictHostKeyChecking=no 无条件放行。确认是自己重装后，
-# 删除 /data/adb/muse-known-hosts 里对应行即可重新记录。
+# 主机指纹：首次连接由 hostkey.sh 无密码探查并等待用户确认，确认后才记录；
+# 之后每次按 StrictHostKeyChecking=yes 校验。指纹变了（服务器重装或中间人）
+# ssh 直接拒绝，调用方按「指纹变更」分类报错。确认是自己重装后，
+# 删除 /data/adb/muse-known-hosts 里对应行即可重新确认。
 MUSE_KNOWN_HOSTS=/data/adb/muse-known-hosts
 if [ ! -e "$MUSE_KNOWN_HOSTS" ]; then : > "$MUSE_KNOWN_HOSTS" 2>/dev/null; fi
 chmod 600 "$MUSE_KNOWN_HOSTS" 2>/dev/null
@@ -161,4 +161,4 @@ else
   _proxy_cmd="none"
   _connect_timeout=10
 fi
-SSH_OPTS="-F /dev/null -o ProxyCommand=$_proxy_cmd -o ProxyJump=none -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$MUSE_KNOWN_HOSTS -o GlobalKnownHostsFile=/dev/null -o CheckHostIP=no -o UpdateHostKeys=no -o VerifyHostKeyDNS=no -o GSSAPIAuthentication=no -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive -o NumberOfPasswordPrompts=1 -o ConnectTimeout=$_connect_timeout -o ConnectionAttempts=1 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 -o TCPKeepAlive=yes -o LogLevel=VERBOSE"
+SSH_OPTS="-F /dev/null -o ProxyCommand=$_proxy_cmd -o ProxyJump=none -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$MUSE_KNOWN_HOSTS -o GlobalKnownHostsFile=/dev/null -o CheckHostIP=no -o UpdateHostKeys=no -o VerifyHostKeyDNS=no -o GSSAPIAuthentication=no -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive -o NumberOfPasswordPrompts=1 -o ConnectTimeout=$_connect_timeout -o ConnectionAttempts=1 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 -o TCPKeepAlive=yes -o LogLevel=VERBOSE"

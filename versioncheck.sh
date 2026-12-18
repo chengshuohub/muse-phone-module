@@ -25,9 +25,16 @@ case "$CUR_MAJOR" in ''|*[!0-9]*) CUR_MAJOR=0;; esac
 fetch() {
   # $1 = url, $2 = proxy url or empty, $3 = timeout sec
   _url=$1; _proxy=$2; _to=${3:-8}
+  for _curl in /data/data/com.termux/files/usr/bin/curl /system/bin/curl; do
+    if [ -x "$_curl" ]; then
+      if [ -n "$_proxy" ]; then "$_curl" -fsSL --connect-timeout 4 --max-time "$_to" -x "$_proxy" -H 'Cache-Control: no-cache' "$_url" 2>/dev/null
+      else "$_curl" -fsSL --connect-timeout 4 --max-time "$_to" -H 'Cache-Control: no-cache' "$_url" 2>/dev/null; fi
+      return
+    fi
+  done
   if command -v curl >/dev/null 2>&1; then
-    if [ -n "$_proxy" ]; then curl -fsSL --max-time "$_to" -x "$_proxy" -H 'Cache-Control: no-cache' "$_url" 2>/dev/null
-    else curl -fsSL --max-time "$_to" --noproxy '*' -H 'Cache-Control: no-cache' "$_url" 2>/dev/null; fi
+    if [ -n "$_proxy" ]; then curl -fsSL --connect-timeout 4 --max-time "$_to" -x "$_proxy" -H 'Cache-Control: no-cache' "$_url" 2>/dev/null
+    else curl -fsSL --connect-timeout 4 --max-time "$_to" -H 'Cache-Control: no-cache' "$_url" 2>/dev/null; fi
     return
   fi
   case "$_proxy" in socks*) return 1;; esac
@@ -94,25 +101,11 @@ API_URL="https://api.github.com/repos/$REPO/releases/latest?t=$TS"
 RAW_URL="https://raw.githubusercontent.com/$REPO/main/module.prop?t=$TS"
 
 # 第一阶段：直连多来源全部读取后取最高，不因首个来源返回旧版本提前结束
-try_prop "https://cdn.jsdelivr.net/gh/$REPO@latest/module.prop" "" 8
-try_prop "https://cdn.jsdelivr.net/gh/$REPO@main/module.prop" "" 8
-try_release_api "$API_URL" "" 8
-try_prop "$RAW_URL" "" 8
-
-# 用户自己配置的中转域名（工具页「中转」中填写）；未放置版本文件时快速失败
-if [ -f /data/adb/muse-relay.conf ]; then
-  _en=$(grep '^enabled=' /data/adb/muse-relay.conf 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d ' \r')
-  _host=$(grep '^host=' /data/adb/muse-relay.conf 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d ' \r')
-  _port=$(grep '^port=' /data/adb/muse-relay.conf 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d ' \r')
-  case "$_port" in ''|*[!0-9]*) _port=443;; esac
-  case "$_host" in
-    ''|*[!A-Za-z0-9.-]*|.*|*..*) _host="";;
-  esac
-  if [ "$_en" = "1" ] && [ -n "$_host" ]; then
-    try_prop "https://$_host:$_port/muse-phone-version.txt" "" 5
-    try_prop "https://$_host:$_port/module.prop" "" 5
-  fi
-fi
+try_release_api "$API_URL" "" 6
+try_prop "$RAW_URL" "" 6
+try_prop "https://cdn.jsdelivr.net/gh/$REPO@latest/module.prop" "" 6
+try_prop "https://fastly.jsdelivr.net/gh/$REPO@latest/module.prop" "" 6
+try_prop "https://gcore.jsdelivr.net/gh/$REPO@latest/module.prop" "" 6
 
 if [ -n "$BEST" ]; then
   echo "latest=$BEST"
@@ -123,13 +116,13 @@ fi
 # 第二阶段：直连全部失败时，经系统代理与本机常见代理端口读取 GitHub 来源
 sp=$(settings get global http_proxy 2>/dev/null)
 case "$sp" in ""|null|:0|*:0) ;; *:* )
-  try_release_api "$API_URL" "http://$sp" 8
-  try_prop "$RAW_URL" "http://$sp" 8;;
+  try_release_api "$API_URL" "http://$sp" 6
+  try_prop "$RAW_URL" "http://$sp" 6;;
 esac
 for _p in "$https_proxy" "$HTTPS_PROXY" "$all_proxy"; do
   if [ -n "$_p" ]; then
-    try_release_api "$API_URL" "$_p" 8
-    try_prop "$RAW_URL" "$_p" 8
+    try_release_api "$API_URL" "$_p" 4
+    try_prop "$RAW_URL" "$_p" 6
   fi
 done
 ports="7890 1080 8080 10809 20171 7891 8888 3128 1087 6152"
@@ -140,10 +133,10 @@ case "$listening" in *LISTEN*|*tcp*) known=1;; *) known=0;; esac
 for p in $ports; do
   if [ "$known" = 1 ]; then
     printf '%s\n' "$listening" | grep -Eq "[:.]$p[[:space:]]" || continue
-    try_release_api "$API_URL" "http://127.0.0.1:$p" 6
+    try_release_api "$API_URL" "http://127.0.0.1:$p" 4
     try_prop "$RAW_URL" "http://127.0.0.1:$p" 6
-    try_release_api "$API_URL" "socks5h://127.0.0.1:$p" 6
-    try_prop "$RAW_URL" "socks5h://127.0.0.1:$p" 6
+    try_release_api "$API_URL" "socks5h://127.0.0.1:$p" 4
+    try_prop "$RAW_URL" "socks5h://127.0.0.1:$p" 4
   else
     try_release_api "$API_URL" "http://127.0.0.1:$p" 3
     try_prop "$RAW_URL" "http://127.0.0.1:$p" 3
@@ -158,4 +151,5 @@ if [ -n "$BEST" ]; then
   exit 0
 fi
 echo "FAIL"
+echo "reason=GitHub 与 CDN 检测来源均未能读取（直连和本机代理均已尝试）"
 exit 1

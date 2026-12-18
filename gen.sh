@@ -210,47 +210,11 @@ transport.poolCount = 5
 EOF2
 [ -s "$TMP" ] || { echo "gen: 配置写入失败" >&2; write_gen_status error "配置写入失败"; exit 1; }
 
-ADB_R=15555; AGH_R=41227; PROXY_R=17890; MIHOMO_R=19090
-if [ -f /data/adb/muse-defports.conf ]; then
-  while read -r k v extra; do
-    case "$k" in ''|'#'*) continue;; esac
-    p=$(valid_port "$v")
-    if [ -z "$p" ]; then
-      add_conflict "默认端口配置 $k=$v 无效，已保留内置默认"
-      continue
-    fi
-    case "$k" in
-      adb) ADB_R=$p;; adguard) AGH_R=$p;; proxy) PROXY_R=$p;; mihomo) MIHOMO_R=$p;;
-      *) add_conflict "默认端口配置中无法识请勿的项 $k，已忽略";;
-    esac
-  done < /data/adb/muse-defports.conf
-fi
-
-SW_ADB=0; SW_AGH=0; SW_PROXY=0; SW_MIHOMO=0; SW_RD=0; SW_SSH=0; SW_FILES=0
-SWITCH_SOURCE=default_adb_only
-if [ -f /data/adb/muse-switch.conf ] && [ -s /data/adb/muse-switch.conf ]; then
-  _valid=0
-  while read -r k v extra; do
-    case "$k" in ''|'#'*) continue;; esac
-    case "$v" in 0|1) ;; *)
-      add_conflict "开关配置 $k=$v 无效（仅接受 0/1），该项按关处理"
-      continue;;
-    esac
-    case "$k" in
-      adb) SW_ADB=$v; _valid=1;; adguard) SW_AGH=$v; _valid=1;;
-      proxy) SW_PROXY=$v; _valid=1;; mihomo) SW_MIHOMO=$v; _valid=1;;
-      rustdesk) SW_RD=$v; _valid=1;; ssh) SW_SSH=$v; _valid=1;;
-      files) SW_FILES=$v; _valid=1;;
-      screen) ;; # 旧版开关项已删除，忽略残留配置
-      *) add_conflict "开关配置中无法识请勿的项 $k，已忽略";;
-    esac
-  done < /data/adb/muse-switch.conf
-  [ "$_valid" = 1 ] && SWITCH_SOURCE=explicit
-fi
-if [ "$SWITCH_SOURCE" = default_adb_only ]; then
-  SW_ADB=1
-  echo "gen: 开关配置缺失/为空，不默认全开，仅转发 adb（在界面保存开关后按保存的来）" >&2
-fi
+ADB_R=15555
+# v1.6 端口规则：默认仅转发 5555。旧版开关、预设端口与自定义端口配置不再生效；
+# 其他端口只能由扫描结果保存至 muse-scan-ports.conf 后转发。
+# 迁移时清理旧预设/自定义配置，避免升级后继续暴露非默认端口。
+rm -f /data/adb/muse-switch.conf /data/adb/muse-defports.conf /data/adb/muse-ports.conf 2>/dev/null || true
 
 USED_NAME=""; USED_LOCAL=""; USED_REMOTE=""
 emit() { # $1=name $2=localPort $3=remotePort $4=来源说明
@@ -287,17 +251,11 @@ EOF2
   PROXY_LIST="${PROXY_LIST:+$PROXY_LIST,}$1:$lp->$rp"
 }
 
-[ "$SW_ADB" = 1 ] && emit adb 5555 "$ADB_R" "默认转发"
-[ "$SW_AGH" = 1 ] && emit adguard 41227 "$AGH_R" "默认转发"
-[ "$SW_PROXY" = 1 ] && emit proxy 7890 "$PROXY_R" "默认转发"
-[ "$SW_MIHOMO" = 1 ] && emit mihomo 9090 "$MIHOMO_R" "默认转发"
-[ "$SW_RD" = 1 ] && emit rustdesk 21118 21118 "默认转发"
-[ "$SW_SSH" = 1 ] && emit ssh 8022 18022 "默认转发"
-[ "$SW_FILES" = 1 ] && emit files 8080 18080 "默认转发"
+emit adb 5555 "$ADB_R" "默认转发"
 
-for conf in /data/adb/muse-scan-ports.conf /data/adb/muse-ports.conf; do
+for conf in /data/adb/muse-scan-ports.conf; do
   [ -f "$conf" ] || continue
-  case "$conf" in *scan*) _src="扫描转发";; *) _src="自定义转发";; esac
+  _src="扫描转发"
   while read -r name lport rport extra; do
     case "$name" in ''|'#'*) continue;; esac
     if [ -n "$extra" ] || [ -z "$lport" ] || [ -z "$rport" ]; then
@@ -308,7 +266,7 @@ for conf in /data/adb/muse-scan-ports.conf /data/adb/muse-ports.conf; do
   done < "$conf"
 done
 
-# v1.3 同版修复已删除跨设备实时画面，清理旧版独立隧道配置。
+# 已删除旧版独立画面入口，清理旧版独立隧道配置。
 rm -f "$MODDIR/frpc-screen.toml"
 if [ ! -s "$TMP" ] || ! grep -q '^serverAddr' "$TMP"; then
   echo "gen: 生成的配置不完整，保留旧配置不动" >&2

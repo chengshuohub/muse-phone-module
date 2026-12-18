@@ -115,6 +115,10 @@ if [ -z "$SSH" ] || [ -z "$SSHPASS" ]; then
 fi
 chmod 755 $SSH $SSHPASS 2>/dev/null
 if ! $SSH -V >>$LOG 2>&1; then echo "SSH 环境损坏，ssh 无法运行，请在模块第 1 步重新下载并安装后再部署" >> $LOG; finish DEPLOY_FAIL; fi
+. $MODDIR/hostkey.sh
+hostkey_ensure; _hk_rc=$?
+if [ "$_hk_rc" = 2 ]; then finish DEPLOY_HOSTKEY_CONFIRM; fi
+if [ "$_hk_rc" != 0 ]; then finish DEPLOY_FAIL; fi
 REMOTE=$(cat <<REMOTE_EOF
 set -e
 echo "PROGRESS 15% 连接服务器成功，检查隧道服务"
@@ -122,13 +126,32 @@ if [ "\$(id -u)" != "0" ]; then echo "PROGRESS 18% ⚠️ 当前账号不是 roo
 mkdir -p /etc/frp 2>/dev/null || { echo "ERROR 无法创建 /etc/frp 目录：需要 root 权限，请换 root 账号重试"; exit 1; }
 MARK=/etc/frp/.muse-phone-managed
 # 读旧标记：重部署时保留最初的备份指针和程序来源，不把本模块自己的配置当原配置再备份
-OLD_BAK_CFG=""; OLD_BAK_SVC=""; OLD_INSTALLED=""; OLD_BAK_SCREEN_CFG=""; OLD_BAK_SCREEN_SVC=""
+OLD_BAK_CFG=""; OLD_BAK_SVC=""; OLD_INSTALLED=""; OLD_BAK_SCREEN_CFG=""; OLD_BAK_SCREEN_SVC=""; OLD_USER_CREATED=""
 if [ -f "\$MARK" ]; then
   OLD_BAK_CFG=\$(grep '^backup-config=' "\$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
   OLD_BAK_SVC=\$(grep '^backup-service=' "\$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
   OLD_INSTALLED=\$(grep '^frps-installed-by-module=' "\$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
   OLD_BAK_SCREEN_CFG=\$(grep '^backup-screen-config=' "\$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
   OLD_BAK_SCREEN_SVC=\$(grep '^backup-screen-service=' "\$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
+  OLD_USER_CREATED=\$(grep '^service-user-created-by-module=' "\$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
+fi
+# 最小权限运行账号：部署仍需 root 写系统服务，但 frps 日常运行不使用 root。
+SERVICE_USER=muse-frp
+SERVICE_USER_CREATED=\${OLD_USER_CREATED:-0}
+if ! id "\$SERVICE_USER" >/dev/null 2>&1; then
+  if command -v useradd >/dev/null 2>&1; then
+    useradd --system --no-create-home --shell /usr/sbin/nologin "\$SERVICE_USER" 2>/dev/null || useradd --system --no-create-home --shell /sbin/nologin "\$SERVICE_USER" 2>/dev/null || true
+  elif command -v adduser >/dev/null 2>&1; then
+    adduser --system --no-create-home --shell /usr/sbin/nologin "\$SERVICE_USER" 2>/dev/null || true
+  fi
+  if id "\$SERVICE_USER" >/dev/null 2>&1; then SERVICE_USER_CREATED=1; fi
+fi
+if id "\$SERVICE_USER" >/dev/null 2>&1; then
+  chown root:"\$SERVICE_USER" /etc/frp 2>/dev/null || true
+  chmod 750 /etc/frp 2>/dev/null || true
+  echo "PROGRESS 20% 隧道服务将以专用低权限账号 muse-frp 运行"
+else
+  echo "PROGRESS 20% ⚠️ 无法创建专用低权限账号 muse-frp，将回退原运行方式"
 fi
 INSTALLED_BY_MODULE=\${OLD_INSTALLED:-0}
 FRPS=""
@@ -176,7 +199,7 @@ if [ ! -f "\$MARK" ]; then
   if [ -f /etc/frp/frps.toml ]; then
     BAK_CFG=/etc/frp/frps.toml.bak.\$TS
     cp /etc/frp/frps.toml "\$BAK_CFG" || { echo "ERROR 备份原 frps 配置失败，已中止部署（未覆盖原配置）"; exit 1; }
-    chmod 600 "\$BAK_CFG" 2>/dev/null || true
+    if id "\$SERVICE_USER" >/dev/null 2>&1; then chown root:"\$SERVICE_USER" "\$BAK_CFG" 2>/dev/null || true; chmod 640 "\$BAK_CFG" 2>/dev/null || true; else chmod 600 "\$BAK_CFG" 2>/dev/null || true; fi
     echo "PROGRESS 65% 已备份原 frps 配置到 \$BAK_CFG（卸载时恢复）"
   fi
   if [ -f /etc/systemd/system/frps.service ]; then
@@ -189,13 +212,15 @@ BAK_SCREEN_CFG=\$OLD_BAK_SCREEN_CFG; BAK_SCREEN_SVC=\$OLD_BAK_SCREEN_SVC
 # 稳定性：心跳超时 30 秒（默认 90，半死连接拖太久）、复用通道心跳 10 秒保 NAT、
 # 预建工作连接上限 10（配合设备端 poolCount）。旧服务器重部署一次才生效。
 printf 'bindPort=%s\nproxyBindAddr="127.0.0.1"\nauth.method="token"\nauth.token="%s"\ntransport.heartbeatTimeout=30\ntransport.tcpMuxKeepaliveInterval=10\ntransport.maxPoolCount=10\n' $TPORT "\$TOKEN" > /etc/frp/frps.toml
-chmod 600 /etc/frp/frps.toml 2>/dev/null || true
+if id "\$SERVICE_USER" >/dev/null 2>&1; then chown root:"\$SERVICE_USER" /etc/frp/frps.toml 2>/dev/null || true; chmod 640 /etc/frp/frps.toml 2>/dev/null || true; else chmod 600 /etc/frp/frps.toml 2>/dev/null || true; fi
 echo "PROGRESS 80% 启动隧道服务"
 # 有 systemctl 命令不等于 systemd 在运行（容器/WSL/其它 init 都有假 systemctl）：
 # 以 /run/systemd/system 存在为准。systemd 路径任何一步失败都回退 nohup，不直接判失败。
 MODE=""
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
-  if mkdir -p /etc/systemd/system 2>/dev/null && printf '[Unit]\nDescription=frp\nAfter=network.target\n[Service]\nExecStart=%s -c /etc/frp/frps.toml\nRestart=always\n[Install]\nWantedBy=multi-user.target\n' "\$FRPS" > /etc/systemd/system/frps.service 2>/dev/null; then
+  _user_lines=""
+  if id "\$SERVICE_USER" >/dev/null 2>&1; then _user_lines="User=\$SERVICE_USER\nGroup=\$SERVICE_USER\n"; fi
+  if mkdir -p /etc/systemd/system 2>/dev/null && printf '[Unit]\nDescription=frp\nAfter=network.target\n[Service]\n%bExecStart=%s -c /etc/frp/frps.toml\nRestart=always\nNoNewPrivileges=true\nPrivateTmp=true\nProtectHome=true\nProtectSystem=strict\nReadWritePaths=/etc/frp\nAmbientCapabilities=CAP_NET_BIND_SERVICE\nCapabilityBoundingSet=CAP_NET_BIND_SERVICE\nLockPersonality=true\nRestrictSUIDSGID=true\n[Install]\nWantedBy=multi-user.target\n' "\$_user_lines" "\$FRPS" > /etc/systemd/system/frps.service 2>/dev/null; then
     systemctl daemon-reload 2>/dev/null || true
     systemctl enable frps >/dev/null 2>&1 || true
     if systemctl restart frps 2>/dev/null; then
@@ -212,11 +237,19 @@ if [ -z "\$MODE" ]; then
   pkill -x frps 2>/dev/null || true
   sleep 1
   if pgrep -x frps >/dev/null 2>&1; then pkill -9 -x frps 2>/dev/null || true; sleep 1; fi
-  nohup "\$FRPS" -c /etc/frp/frps.toml >/var/log/frps.log 2>&1 &
+  touch /var/log/frps.log 2>/dev/null || true
+  if id "\$SERVICE_USER" >/dev/null 2>&1; then chown "\$SERVICE_USER":"\$SERVICE_USER" /var/log/frps.log 2>/dev/null || true; chmod 640 /var/log/frps.log 2>/dev/null || true; fi
+  if id "\$SERVICE_USER" >/dev/null 2>&1 && command -v runuser >/dev/null 2>&1; then
+    nohup runuser -u "\$SERVICE_USER" -- "\$FRPS" -c /etc/frp/frps.toml >/var/log/frps.log 2>&1 &
+  elif id "\$SERVICE_USER" >/dev/null 2>&1 && command -v su >/dev/null 2>&1; then
+    nohup su -s /bin/sh "\$SERVICE_USER" -c "\$FRPS -c /etc/frp/frps.toml" >/var/log/frps.log 2>&1 &
+  else
+    nohup "\$FRPS" -c /etc/frp/frps.toml >/var/log/frps.log 2>&1 &
+  fi
   sleep 1
   if pgrep -x frps >/dev/null 2>&1; then MODE=nohup; else echo "ERROR frps 进程未能启动，看服务器上 /var/log/frps.log"; exit 1; fi
 fi
-# v1.3 同版修复已删除跨设备实时画面：一键部署不再安装独立画面入口。
+# 已删除旧版独立画面入口：一键部署不再安装独立画面入口。
 # 如旧版曾部署该入口，仅清理本模块托管的服务与配置；部署前已有配置与服务按备份恢复。
 stop_legacy_screen_frps() {
   if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
@@ -277,7 +310,8 @@ fi
 [ -n "\$BAK_SCREEN_CFG" ] && [ -f "\$BAK_SCREEN_CFG" ] || BAK_SCREEN_CFG=""
 [ -n "\$BAK_SCREEN_SVC" ] && [ -f "\$BAK_SCREEN_SVC" ] || BAK_SCREEN_SVC=""
 # 写本模块标记：卸载仅接受该标记，只删/恢复标记里记录的内容，不动他人装的 frps
-printf 'managed-by=muse-phone\nfrps-path=%s\nfrps-installed-by-module=%s\nbackup-config=%s\nbackup-service=%s\nservice-mode=%s\nbackup-screen-config=%s\nbackup-screen-service=%s\nlegacy-screen-config-restored=%s\nlegacy-screen-service-restored=%s\n' "\$FRPS" "\$INSTALLED_BY_MODULE" "\$BAK_CFG" "\$BAK_SVC" "\$MODE" "\$BAK_SCREEN_CFG" "\$BAK_SCREEN_SVC" "\$RESTORED_SCREEN_CFG" "\$RESTORED_SCREEN_SVC" > "\$MARK"
+printf 'managed-by=muse-phone\nfrps-path=%s\nfrps-installed-by-module=%s\nbackup-config=%s\nbackup-service=%s\nservice-mode=%s\nbackup-screen-config=%s\nbackup-screen-service=%s\nlegacy-screen-config-restored=%s\nlegacy-screen-service-restored=%s\nservice-user=%s\nservice-user-created-by-module=%s\n' "\$FRPS" "\$INSTALLED_BY_MODULE" "\$BAK_CFG" "\$BAK_SVC" "\$MODE" "\$BAK_SCREEN_CFG" "\$BAK_SCREEN_SVC" "\$RESTORED_SCREEN_CFG" "\$RESTORED_SCREEN_SVC" "\$SERVICE_USER" "\$SERVICE_USER_CREATED" > "\$MARK"
+if id "\$SERVICE_USER" >/dev/null 2>&1; then chown root:"\$SERVICE_USER" "\$MARK" 2>/dev/null || true; chmod 640 "\$MARK" 2>/dev/null || true; else chmod 600 "\$MARK" 2>/dev/null || true; fi
 chmod 600 "\$MARK" 2>/dev/null || true
 echo "PROGRESS 90% 检查服务状态"
 # 报成功前远程自验：进程在、配置端口对；验不过退出码非 0，设备端仅接受退出码+终态

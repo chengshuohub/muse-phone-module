@@ -182,7 +182,7 @@ apply_dir() {
   # 禁用标记保留：新版包里无，无法因为覆盖被清除
   [ -f "$_bak/disable" ] && cp "$_bak/disable" "$LIVE/disable" 2>/dev/null
   chmod 755 "$LIVE"/*.sh "$LIVE/frpc" "$LIVE/sshproxy" 2>/dev/null
-  # v1.3 同版修复已删除跨设备实时画面：清理旧版残留文件与本地数据，避免公开入口继续运行
+  # 已删除旧版独立画面入口：清理旧版残留文件与本地数据，避免公开入口继续运行
   rm -f "$LIVE/screen.sh" "$LIVE/screen-cgi.sh" "$LIVE/screen.html" "$LIVE/frpc-screen.toml"
   rm -rf /data/adb/muse-screen
   rm -f /data/adb/muse-screen.status /data/adb/muse-screen-frpc.log

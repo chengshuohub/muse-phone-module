@@ -102,6 +102,10 @@ fi
 chmod 755 $SSH $SSHPASS 2>/dev/null
 # 环境自检：ssh 本身跑不启动（缺库等）不要误报密码错
 if ! $SSH -V >>$LOG 2>&1; then echo "SSH 环境损坏，ssh 无法运行，请在模块第 1 步重新下载并安装，见上方日志" >> $LOG; finish LOGIN_FAIL; fi
+. $MODDIR/hostkey.sh
+hostkey_ensure; _hk_rc=$?
+if [ "$_hk_rc" = 2 ]; then finish LOGIN_HOSTKEY_CONFIRM; fi
+if [ "$_hk_rc" != 0 ]; then finish LOGIN_FAIL; fi
 # 全程硬超时 25 秒：ConnectTimeout 只管建连，代理拦截卡在 banner/认证时靠它退出，不再无限转；
 # 无 timeout 工具就直接跑（仍有 ConnectTimeout 保障机制建连），无法拼出「25 命令」这种无效命令
 TO=$(command -v timeout 2>/dev/null)

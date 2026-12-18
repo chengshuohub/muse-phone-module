@@ -15,11 +15,33 @@ LOCK_TOKEN="$$-$(date +%s 2>/dev/null)"
 TUNNEL_STATUS=/data/adb/muse-tunnel.status
 ADB_STATUS=/data/adb/muse-adb.status
 REASON_FILE=/data/adb/muse-tunnel.reason
+SERVICE_STOP=/data/adb/muse-service.stop
+AUDIT_LOG=/data/adb/muse-audit.log
+AUTH_EXPIRY=/data/adb/muse-auth-expiry.conf
 SUP_WATCH=""
 
 now_s() { date +%s 2>/dev/null; }
 log_a() { echo "$(date '+%F %T') $1" >> "$LOG"; }
 log_t() { echo "$(date '+%F %T') $1" >> "$TLOG"; }
+audit_log() {
+  echo "$(date '+%F %T') $1" >> "$AUDIT_LOG" 2>/dev/null
+  chmod 600 "$AUDIT_LOG" 2>/dev/null || true
+  rotate_log "$AUDIT_LOG"
+}
+auth_expires_at() {
+  _exp=$(grep '^expires_at=' "$AUTH_EXPIRY" 2>/dev/null | head -n 1 | cut -d= -f2-)
+  case "$_exp" in ''|*[!0-9]*) _exp=0;; esac
+  printf '%s' "$_exp"
+}
+auth_remaining() {
+  _exp=$(auth_expires_at); _now=$(now_s)
+  case "$_now" in ''|*[!0-9]*) _now=0;; esac
+  if [ "$_exp" -gt "$_now" ]; then printf '%s' $((_exp - _now)); else printf '0'; fi
+}
+auth_expired() {
+  _exp=$(auth_expires_at); _now=$(now_s)
+  [ "$_exp" -gt 0 ] && [ "$_now" -ge "$_exp" ]
+}
 clean_val() { printf '%s' "$1" | tr '\n\r' '  ' | sed 's/^ *//;s/ *$//'; }
 
 # ---- 单实例锁（mkdir 原子锁；PID+cmdline+进程启动时间三重校验，活锁不可抢占）----
@@ -161,6 +183,8 @@ write_tunnel_status() {
   case "$_last_disconnect" in ''|*[!0-9]*) _last_disconnect="";; esac
   [ "$_state" = connected ] && _last_success=$(now_s)
   if [ "$_old_state" = connected ] && [ "$_state" != connected ]; then _last_disconnect=$(now_s); fi
+  if [ "$_old_state" != connected ] && [ "$_state" = connected ]; then audit_log "隧道已连接：方式 $(relay_on && echo Cloudflare中转 || echo 直连)，网络模式 $(net_mode)"; fi
+  if [ "$_old_state" = connected ] && [ "$_state" != connected ]; then audit_log "隧道已断开：新状态 $(state_label "$_state")"; fi
   _wifi=no; wifi_ok && _wifi=ok
   _conflicts=$(grep '^conflict_count=' /data/adb/muse-gen.status 2>/dev/null | head -n 1 | cut -d= -f2-)
   case "$_conflicts" in ''|*[!0-9]*) _conflicts=0;; esac
@@ -179,6 +203,8 @@ write_tunnel_status() {
     echo "since=$_since"
     echo "last_success=$_last_success"
     echo "last_disconnect=$_last_disconnect"
+    echo "auth_expires_at=$(auth_expires_at)"
+    echo "auth_remaining=$(auth_remaining)"
     echo "updated=$(now_s)"
   } > "$_tmp" 2>/dev/null && mv "$_tmp" "$TUNNEL_STATUS" 2>/dev/null
   rm -f "$_tmp"
@@ -217,16 +243,8 @@ wifi_ok() {
   return 1
 }
 
-# ---- ADB 开关：尊重 muse-switch.conf 的 adb 项（默认开启，仅接受 0/1）----
-adb_switch() {
-  v=1
-  if [ -f /data/adb/muse-switch.conf ]; then
-    while read -r k val extra; do
-      if [ "$k" = adb ]; then case "$val" in 0|1) v=$val;; esac; fi
-    done < /data/adb/muse-switch.conf
-  fi
-  printf '%s' "$v"
-}
+# ---- ADB：默认仅转发 5555，服务运行时始终开启并由防火墙限定本机 ----
+adb_switch() { printf '1'; }
 adb_prop() { getprop service.adb.tcp.port 2>/dev/null; }
 adb_apply() {
   cur=$(adb_prop)
@@ -328,9 +346,7 @@ server_port() {
   if valid_port "$_p"; then printf '%s' "$_p"; else printf '7000'; fi
 }
 config_fp() {
-  cat /data/adb/muse-server.conf /data/adb/muse-switch.conf \
-      /data/adb/muse-defports.conf /data/adb/muse-scan-ports.conf \
-      /data/adb/muse-ports.conf /data/adb/muse-relay.conf \
+  cat /data/adb/muse-server.conf /data/adb/muse-scan-ports.conf /data/adb/muse-relay.conf \
       /data/adb/tunnel.net "$MODDIR/frpc.toml" 2>/dev/null | cksum
 }
 # Cloudflare 中转开关（工具页保存至 muse-relay.conf，gen.sh 生成 wss 配置）：
@@ -456,7 +472,7 @@ sleep_interruptible() {
 adb_worker() {
   trap 'exit 0' TERM INT
   SUP_WATCH=$(claim_supervisor)
-  prev=""; last_sw=""; timer_closed=0; fw_ok=0; cycle=0
+  prev=""; prev_since=0; last_sw=""; timer_closed=0; fw_ok=0; cycle=0
   # 先防火墙，后 ADB：规则已好就不动它（worker 重启时不制造未受保护窗口）；
   # 规则不好先把可能未受保护的 5555 关闭，再装防火墙
   if fw_rules_ok; then
@@ -545,11 +561,16 @@ adb_worker() {
       cur=$(ss -tn 2>/dev/null | grep ':5555' | grep ESTAB | awk '{print $5}' | sort | tr '\n' ' ')
       if [ "$cur" != "$prev" ]; then
         if [ -n "$cur" ]; then
+          prev_since=$(now_s)
           log_a "连接中: $cur"
+          audit_log "设备操作连接已建立：来源 $cur"
           cmd notification post -S bigtext -t "ADB 已连接" adb5555 "本机隧道正在连接您的设备" 2>/dev/null
         fi
         if [ -z "$cur" ] && [ -n "$prev" ]; then
-          log_a "已断开: $prev"
+          _dur=0; case "$prev_since" in ''|*[!0-9]*) ;; *) _dur=$(( $(now_s) - prev_since )); [ "$_dur" -lt 0 ] && _dur=0;; esac
+          log_a "已断开: $prev 持续 ${_dur} 秒"
+          audit_log "设备操作连接已断开：来源 $prev，持续 ${_dur} 秒"
+          prev_since=0
           cmd notification post -S bigtext -t "ADB 已断开" adb5555 "本机隧道已断开连接" 2>/dev/null
         fi
         prev="$cur"
@@ -851,16 +872,16 @@ root_worker() {
         _rtmp="$ROOT_DIR/.resp.tmp"
         rm -f "$_rtmp"
         if [ ! -f /data/adb/muse-root.enabled ]; then
-          echo "$(date '+%F %T') root 通道已关闭，拒绝执行：$(printf '%s' "$_cmd" | head -c 200)" >> "$ROOT_LOG"
+          echo "$(date '+%F %T') root 通道已关闭，拒绝执行：$(printf '%s' "$_cmd" | head -c 200)" >> "$ROOT_LOG"; audit_log "Root 命令被拒绝：通道已关闭"
           printf 'ROOT_DISABLED\n__RC__=126\n' > "$_rtmp"
         elif [ -z "$_cmd" ]; then
           printf 'ROOT_EMPTY\n__RC__=2\n' > "$_rtmp"
         elif root_cmd_blocked "$_cmd"; then
-          echo "$(date '+%F %T') root 拦截系统文件写删改：$(printf '%s' "$_cmd" | head -c 500)" >> "$ROOT_LOG"
+          echo "$(date '+%F %T') root 拦截系统文件写删改：$(printf '%s' "$_cmd" | head -c 500)" >> "$ROOT_LOG"; audit_log "Root 命令被拦截：尝试修改系统文件"
           rotate_log "$ROOT_LOG"
           printf 'ROOT_SYSTEM_PROTECTED 系统文件只读，写/删/改已被拦截（读可以，/data 等非系统区不受影响）\n__RC__=126\n' > "$_rtmp"
         else
-          echo "$(date '+%F %T') root 执行：$(printf '%s' "$_cmd" | head -c 500)" >> "$ROOT_LOG"
+          echo "$(date '+%F %T') root 执行：$(printf '%s' "$_cmd" | head -c 500)" >> "$ROOT_LOG"; audit_log "Root 命令已执行：$(printf '%s' "$_cmd" | head -c 200)"
           rotate_log "$ROOT_LOG"
           if command -v timeout >/dev/null 2>&1; then
             timeout 120 sh -c "$_cmd" > "$_rtmp" 2>&1
@@ -869,7 +890,7 @@ root_worker() {
           fi
           _rc=$?
           echo "__RC__=$_rc" >> "$_rtmp"
-          echo "$(date '+%F %T') root 执行完 rc=$_rc" >> "$ROOT_LOG"
+          echo "$(date '+%F %T') root 执行完 rc=$_rc" >> "$ROOT_LOG"; audit_log "Root 命令执行完成：退出码 $_rc"
         fi
         root_publish_resp "$_rtmp"
       fi
@@ -903,10 +924,11 @@ supervisor() {
   # 仅在本次开机第一次启动时清停止标记；守护重启无法把用户手动停止覆盖
   _boot_id=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
   if [ -n "$_boot_id" ] && [ "$(cat /data/adb/.muse-boot-id 2>/dev/null)" != "$_boot_id" ]; then
-    rm -f /data/adb/tunnel.stop
+    rm -f /data/adb/tunnel.stop "$SERVICE_STOP"
     echo "$_boot_id" > /data/adb/.muse-boot-id
   fi
   log_a "模块服务启动（guardian+supervisor 守护）"
+  audit_log "全部模块服务已启动"
   write_tunnel_status connecting "服务启动中" ""
   adb_worker &
   ADB_PID=$!
@@ -916,13 +938,29 @@ supervisor() {
   ROOT_PID=$!
   notify_worker &
   NOTIFY_PID=$!
-  # v1.3 同版修复已删除跨设备实时画面：清理旧版残留进程与数据
+  # 已删除旧版独立画面入口：清理旧版残留进程与数据
   kill_screen_frpc
   rm -f "$MODDIR/screen.sh" "$MODDIR/screen-cgi.sh" "$MODDIR/screen.html" "$MODDIR/frpc-screen.toml"
   rm -rf /data/adb/muse-screen
   rm -f /data/adb/muse-screen.status /data/adb/muse-screen-frpc.log
   while true; do
     sleep 5
+    if auth_expired; then
+      log_a "连接授权已到期，停止全部模块服务"
+      audit_log "连接授权已到期，全部模块服务已自动停止"
+      cmd notification post -S bigtext -t "Muse 手机助手" muse_auth_expiry "连接授权已到期，服务已自动停止" >/dev/null 2>&1 &
+      : > "$SERVICE_STOP"
+    fi
+    if [ -f "$SERVICE_STOP" ]; then
+      log_a "收到停止全部服务请求，supervisor 退出"
+      [ -n "$ADB_PID" ] && kill "$ADB_PID" 2>/dev/null
+      [ -n "$TUN_PID" ] && kill "$TUN_PID" 2>/dev/null
+      [ -n "$ROOT_PID" ] && kill "$ROOT_PID" 2>/dev/null
+      [ -n "$NOTIFY_PID" ] && kill "$NOTIFY_PID" 2>/dev/null
+      kill_all_frpc
+      write_tunnel_status stopped "全部模块服务已停止" ""
+      exit 43
+    fi
     if ! lock_is_ours; then
       log_a "单实例锁已被其他实例接管，本实例退出，避免双跑"
       [ -n "$ADB_PID" ] && kill "$ADB_PID" 2>/dev/null
@@ -965,6 +1003,10 @@ guardian() {
   trap '[ -n "$SUP_PID" ] && kill "$SUP_PID" 2>/dev/null; wait "$SUP_PID" 2>/dev/null; release_lock; exit 0' TERM INT
   _backoff=5
   while true; do
+    if [ -f "$SERVICE_STOP" ]; then
+      release_lock
+      exit 43
+    fi
     if ! lock_is_ours; then
       exit 42
     fi
@@ -978,6 +1020,10 @@ guardian() {
     if [ "$rc" = 42 ]; then
       exit 42
     fi
+    if [ "$rc" = 43 ] || [ -f "$SERVICE_STOP" ]; then
+      release_lock
+      exit 43
+    fi
     _ran=$(( $(now_s) - _start ))
     [ "$_ran" -ge 300 ] && _backoff=5
     log_a "supervisor 退出（rc=$rc，运行 ${_ran} 秒），${_backoff} 秒后重新拉起"
@@ -987,10 +1033,146 @@ guardian() {
   done
 }
 
+# ---- 全部服务状态、通道测试、停止/启动服务 ----
+service_pid_alive() { # $1=pid 文件
+  _p=$(cat "$1" 2>/dev/null)
+  case "$_p" in ''|*[!0-9]*) return 1;; esac
+  [ -d "/proc/$_p" ] || return 1
+  tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -q 'service\.sh' || return 1
+  printf '%s' "$_p"
+}
+service_state() {
+  if service_pid_alive "$LOCKDIR/pid" >/dev/null || service_pid_alive "$LOCKDIR/supervisor" >/dev/null; then
+    echo running
+  else
+    echo stopped
+  fi
+}
+channel_target() {
+  if relay_on; then
+    _host=$(relay_conf_val host); _port=$(relay_conf_val port)
+    valid_port "$_port" || _port=443
+    echo "cloudflare|$_host|$_port"
+  else
+    _host=$(server_conf_val server); _port=$(server_port)
+    echo "direct|$_host|$_port"
+  fi
+}
+test_channel() {
+  _target=$(channel_target)
+  _mode=$(printf '%s' "$_target" | cut -d'|' -f1)
+  _host=$(printf '%s' "$_target" | cut -d'|' -f2)
+  _port=$(printf '%s' "$_target" | cut -d'|' -f3)
+  _dns=fail; _tcp=fail; _latency=""
+  case "$_host" in
+    ''|-*|*[!A-Za-z0-9._:-]*) _dns=fail;;
+    *[!0-9.]*) 
+      if command -v getent >/dev/null 2>&1 && getent hosts "$_host" >/dev/null 2>&1; then _dns=ok
+      elif command -v nslookup >/dev/null 2>&1 && nslookup "$_host" >/dev/null 2>&1; then _dns=ok
+      elif ping -c 1 -W 2 "$_host" >/dev/null 2>&1; then _dns=ok
+      else
+        _ping_out=$(ping -c 1 -W 2 "$_host" 2>&1)
+        case "$_ping_out" in *"unknown host"*|*"Name or service not known"*|*"bad address"*) _dns=fail;; *) _dns=ok;; esac
+      fi;;
+    *) _dns=skip;;
+  esac
+  _bb=""
+  for _b in /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+    [ -x "$_b" ] && _bb=$_b && break
+  done
+  _start_ms=$(date +%s%3N 2>/dev/null)
+  case "$_start_ms" in ''|*[!0-9]*) _start_ms=$(( $(now_s) * 1000 ));; esac
+  if [ -n "$_host" ] && valid_port "$_port"; then
+    if [ -n "$_bb" ]; then "$_bb" nc -z -w 5 "$_host" "$_port" >/dev/null 2>&1 && _tcp=ok
+    elif command -v nc >/dev/null 2>&1; then nc -z -w 5 "$_host" "$_port" >/dev/null 2>&1 && _tcp=ok
+    fi
+  fi
+  _end_ms=$(date +%s%3N 2>/dev/null)
+  case "$_end_ms" in ''|*[!0-9]*) _end_ms=$(( $(now_s) * 1000 ));; esac
+  if [ "$_tcp" = ok ] && [ "$_end_ms" -gt "$_start_ms" ]; then _latency=$((_end_ms - _start_ms)); fi
+  _fpid=$(frpc_pid); _frpc=stopped; [ -n "$_fpid" ] && _frpc=running
+  _est=fail; [ -n "$_fpid" ] && established_ok "$_fpid" && _est=ok
+  _auth=fail; auth_log_ok_since_marker && _auth=ok
+  _service=$(service_state)
+  if [ "$_service" = running ] && [ "$_frpc" = running ] && [ "$_est" = ok ] && [ "$_auth" = ok ]; then
+    _overall=ok; _state=connected; _detail="已连接服务器，认证成功"
+  elif [ "$_tcp" = ok ]; then
+    _overall=partial; _state=connecting; _detail="入口可达，但隧道尚未确认登录"
+  else
+    _overall=fail; _state=connecting; _detail="入口不可达或隧道进程未运行"
+  fi
+  if [ -f /data/adb/tunnel.stop ]; then _state=stopped; _detail="已手动停止隧道"; fi
+  if [ "$_service" = stopped ]; then _state=stopped; _detail="全部模块服务已停止"; fi
+  echo "result=test_done"
+  echo "overall=$_overall"
+  echo "mode=$_mode"
+  echo "host=$_host"
+  echo "port=$_port"
+  echo "dns=$_dns"
+  echo "tcp=$_tcp"
+  echo "latency_ms=$_latency"
+  echo "service=$_service"
+  echo "frpc=$_frpc"
+  echo "pid=$_fpid"
+  echo "established=$_est"
+  echo "auth_log=$_auth"
+  echo "state=$_state"
+  echo "detail=$_detail"
+}
+stop_all_service() {
+  atomic_write_file "$SERVICE_STOP" "stopped
+" || return 1
+  kill_all_frpc
+  _guardian=$(service_pid_alive "$LOCKDIR/pid")
+  _supervisor=$(service_pid_alive "$LOCKDIR/supervisor")
+  [ -n "$_guardian" ] && kill "$_guardian" 2>/dev/null
+  [ -n "$_supervisor" ] && kill "$_supervisor" 2>/dev/null
+  _i=0
+  while [ $_i -lt 8 ] && [ "$(service_state)" = running ]; do sleep 1; _i=$((_i+1)); done
+  # 守护链未在限时内退出时，终止其余模块服务进程；排除当前 control 进程。
+  for _proc in /proc/[0-9]*; do
+    _p=${_proc#/proc/}
+    [ "$_p" = "$$" ] && continue
+    _cmd=$(tr '\0' ' ' < "$_proc/cmdline" 2>/dev/null)
+    case "$_cmd" in *"$MODDIR/service.sh"*" control "*) continue;; *"$MODDIR/service.sh"*) kill "$_p" 2>/dev/null;; esac
+  done
+  kill_all_frpc
+  _i=0
+  while [ $_i -lt 5 ] && [ "$(service_state)" = running ]; do sleep 1; _i=$((_i+1)); done
+  if [ "$(service_state)" != running ]; then rm -rf "$LOCKDIR"; fi
+  write_tunnel_status stopped "全部模块服务已停止" ""
+  log_a "全部模块服务已按界面操作停止"
+  audit_log "全部模块服务已手动停止"
+  echo "result=service_stopped"
+  echo "service=$(service_state)"
+  echo "pid=$(frpc_pid)"
+}
+start_all_service() {
+  if auth_expired; then
+    rm -f "$AUTH_EXPIRY"
+    audit_log "用户手动启动服务，已清除到期的连接授权"
+  fi
+  rm -f "$SERVICE_STOP" /data/adb/tunnel.stop
+  if [ "$(service_state)" != running ]; then
+    rm -rf "$LOCKDIR"
+    sh "$MODDIR/service.sh" >/dev/null 2>&1
+  fi
+  _i=0
+  while [ $_i -lt 10 ] && [ "$(service_state)" != running ]; do sleep 1; _i=$((_i+1)); done
+  echo "result=service_start_requested"
+  echo "service=$(service_state)"
+  echo "guardian_pid=$(service_pid_alive "$LOCKDIR/pid")"
+  echo "supervisor_pid=$(service_pid_alive "$LOCKDIR/supervisor")"
+  echo "pid=$(frpc_pid)"
+}
+
 # ---- 现场状态判定（sh service.sh status）：不启动服务，只打印真实状态 ----
 print_status() {
   _fpid=$(frpc_pid)
-  if [ -f /data/adb/tunnel.stop ]; then
+  _service=$(service_state)
+  if [ "$_service" = stopped ]; then
+    _state=stopped; _detail="全部模块服务已停止"
+  elif [ -f /data/adb/tunnel.stop ]; then
     _state=stopped; _detail="已手动停止"
   elif [ "$(net_mode)" = wifi ] && ! wifi_ok; then
     _state=waiting_wifi; _detail="仅 WiFi 模式，当前不在 WiFi"
@@ -1007,6 +1189,9 @@ print_status() {
   echo "label=$(state_label "$_state")"
   echo "detail=$_detail"
   echo "pid=$_fpid"
+  echo "service=$_service"
+  echo "guardian_pid=$(service_pid_alive "$LOCKDIR/pid")"
+  echo "supervisor_pid=$(service_pid_alive "$LOCKDIR/supervisor")"
   echo "net_mode=$(net_mode)"
   if relay_on; then echo "relay=cloudflare"; else echo "relay=direct"; fi
   echo "relay_host=$(relay_conf_val host)"
@@ -1015,6 +1200,8 @@ print_status() {
   echo "since=$(grep '^since=' "$TUNNEL_STATUS" 2>/dev/null | head -n 1 | cut -d= -f2-)"
   echo "last_success=$(grep '^last_success=' "$TUNNEL_STATUS" 2>/dev/null | head -n 1 | cut -d= -f2-)"
   echo "last_disconnect=$(grep '^last_disconnect=' "$TUNNEL_STATUS" 2>/dev/null | head -n 1 | cut -d= -f2-)"
+  echo "auth_expires_at=$(auth_expires_at)"
+  echo "auth_remaining=$(auth_remaining)"
   echo "updated=$(now_s)"
 }
 
@@ -1031,8 +1218,38 @@ atomic_write_file() { # $1=path $2=content
   [ "$(cat "$1" 2>/dev/null)" = "$(printf '%s' "$2" | sed 's/[[:space:]]*$//')" ]
 }
 control_tunnel() {
-  _action=$1; _old_pid=$(frpc_pid)
+  _action=$1; _arg=$2; _old_pid=$(frpc_pid)
   case "$_action" in
+    test)
+      test_channel
+      ;;
+    stop-service)
+      stop_all_service
+      ;;
+    start-service)
+      start_all_service
+      ;;
+    auth-expiry)
+      case "$_arg" in
+        0)
+          rm -f "$AUTH_EXPIRY" || return 1
+          audit_log "连接授权已设置为长期有效"
+          echo "result=auth_expiry_saved"
+          echo "auth_expires_at=0"
+          echo "auth_remaining=0"
+          ;;
+        3600|14400|43200|86400)
+          _expires=$(( $(now_s) + _arg ))
+          atomic_write_file "$AUTH_EXPIRY" "expires_at=$_expires
+" || return 1
+          audit_log "连接授权时限已设置：${_arg} 秒后自动停止服务"
+          echo "result=auth_expiry_saved"
+          echo "auth_expires_at=$_expires"
+          echo "auth_remaining=$_arg"
+          ;;
+        *) echo "result=invalid_auth_expiry"; return 2;;
+      esac
+      ;;
     restart)
       rm -f /data/adb/tunnel.stop || return 1
       _mark="$(now_s)-$$"
@@ -1041,6 +1258,7 @@ control_tunnel() {
       touch /data/adb/muse-reconnect.reset || return 1
       atomic_write_file /data/adb/muse-reconnect.count "0
 " || return 1
+      if [ "$(service_state)" != running ]; then start_all_service >/dev/null; fi
       kill_all_frpc
       echo "result=restart_requested"
       echo "old_pid=$_old_pid"
@@ -1059,6 +1277,8 @@ control_tunnel() {
     config-restart)
       # 配置变更专用重启：终止当前 frpc 并立即写入连接中状态，
       # 守护进程按已重写的 frpc.toml 重新登录；不重置重连次数。
+      # 若全部服务未运行，先启动守护链，避免只杀 frpc 后无人重新拉起。
+      if [ "$(service_state)" != running ]; then start_all_service >/dev/null; fi
       kill_all_frpc
       write_tunnel_status connecting "配置已变更，正在按新配置重新连接服务器" ""
       echo "result=config_restart_requested"
@@ -1084,7 +1304,7 @@ control_tunnel() {
   esac
 }
 if [ "$1" = control ]; then
-  control_tunnel "$2"
+  control_tunnel "$2" "$3"
   exit $?
 fi
 

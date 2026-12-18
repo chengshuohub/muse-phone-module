@@ -123,6 +123,10 @@ if [ -z "$SSH" ] || [ -z "$SSHPASS" ]; then
 fi
 chmod 755 $SSH $SSHPASS 2>/dev/null
 if ! $SSH -V >>$LOG 2>&1; then echo "SSH 环境损坏，ssh 无法运行，请重新下载并安装后再卸载" >> $LOG; finish UNINSTALL_FAIL; fi
+. $MODDIR/hostkey.sh
+hostkey_ensure; _hk_rc=$?
+if [ "$_hk_rc" = 2 ]; then finish UNINSTALL_HOSTKEY_CONFIRM; fi
+if [ "$_hk_rc" != 0 ]; then finish UNINSTALL_FAIL; fi
 # 远程脚本固定内容，只拼本地算出的 LEGACY_OK（0/1），不拼任何用户输入，防注入；
 # 只删本模块标记记录的内容并恢复部署前备份；无标记且本设备认证不一致就拒绝，不删任何内容。
 REMOTE="LEGACY_OK=$LEGACY_OK
@@ -168,6 +172,7 @@ if [ -f "$MARK" ]; then
   SCREEN_MODE=$(grep '^screen-service-mode=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
   RESTORED_SCREEN_CFG_MARK=$(grep '^legacy-screen-config-restored=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
   RESTORED_SCREEN_SVC_MARK=$(grep '^legacy-screen-service-restored=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
+  SERVICE_USER_CREATED=$(grep '^service-user-created-by-module=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
   echo "停止隧道服务 frps…"
   stop_frps
   RESTORED_CFG=""; RESTORED_SVC=""
@@ -218,6 +223,9 @@ if [ -f "$MARK" ]; then
       systemctl enable frps >/dev/null 2>&1 || true
       systemctl restart frps 2>/dev/null || echo "警告：原 frps 服务文件已恢复，但未能启动，请在服务器上手动检查"
     fi
+  fi
+  if [ "$SERVICE_USER_CREATED" = "1" ] && [ -z "$RESTORED_SVC" ] && id muse-frp >/dev/null 2>&1; then
+    userdel muse-frp 2>/dev/null || deluser muse-frp 2>/dev/null || echo "警告：专用低权限账号 muse-frp 未能删除，可在服务器上手动删除"
   fi
   # 自验后才报成功：标记已删；未恢复原配置时本模块配置已删；未恢复原服务时进程已停
   if [ -e "$MARK" ]; then echo "ERROR 本模块标记未删除"; exit 1; fi
