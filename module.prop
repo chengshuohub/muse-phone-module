@@ -1,6 +1,6 @@
 id=muse-phone
 name=Muse 手机助手（通用版）
-version=v4.5
-versionCode=36
+version=v5.2
+versionCode=44
 author=Muse
-description=ADB固定端口+反向隧道+状态界面，不用Tailscale App，Muse远程操作手机
+description=让 Muse 操作这台手机 · ⚪ 未启动

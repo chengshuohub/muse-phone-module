@@ -5,7 +5,7 @@
 #   音量+ = 下载安装    音量- = 跳过（30 秒无操作默认跳过）
 
 ui_print "*******************************"
-ui_print " Muse 手机助手 v4.5"
+ui_print " Muse 手机助手 v5.2"
 ui_print "*******************************"
 
 # 试运行：文件在不算数，-V 真能跑才算可用（缺库/损坏返回失败，$2 为库目录可空）
@@ -182,14 +182,36 @@ chmod 600 "$MODPATH/frpc.toml" 2>/dev/null
 
 # 关键文件校验：缺了明确提示，不假报安装完整
 _missing=""
-for _f in service.sh gen.sh scan.sh serverinfo.sh frpc frpc.toml; do
+for _f in service.sh gen.sh scan.sh serverinfo.sh action.sh webui.sh webui-cgi.sh hotupdate.sh frpc frpc.toml; do
   [ -e "$MODPATH/$_f" ] || _missing="$_missing $_f"
 done
 if [ -n "$_missing" ]; then
   ui_print " ⚠️ 模块文件不完整，缺：$_missing"
   ui_print " 隧道可能起不来，建议重新下载安装包再装一次。"
 fi
-# 注意：安装时不启动服务、不开 ADB、不动运行中的单实例锁和状态文件；
-# 防火墙和 ADB 由开机后 service.sh 按「先防火墙校验、后开 ADB」的顺序处理。
 
-ui_print " 安装完成，重启后打开模块。已认证过的直接进主界面，不用重走向导。"
+# 热更新：升级安装时直接把新版覆盖到正在运行的模块目录并重启服务，
+# 装完立刻生效，不用重启手机。首次安装（还没有正在运行的模块）仍需重启一次。
+# 防火墙和 ADB 由 service.sh 按「先防火墙校验、后开 ADB」的顺序处理，热更新重启走同一条路。
+LIVE=/data/adb/modules/muse-phone
+if [ "$BOOTMODE" = true ] && [ -d "$LIVE" ] && [ "$MODPATH" != "$LIVE" ] && [ -z "$_missing" ]; then
+  ui_print " "
+  ui_print " 热更新中：覆盖新版并重启服务，不用重启手机…"
+  sh "$MODPATH/hotupdate.sh" apply "$MODPATH" > /data/local/tmp/muse-hotupdate-install.log 2>&1
+  _hot_rc=$?
+  while IFS= read -r _line; do ui_print " $_line"; done < /data/local/tmp/muse-hotupdate-install.log
+  if [ "$_hot_rc" = 0 ]; then
+    ui_print " ✅ 热更新完成，新版已生效，不用重启手机。"
+    ui_print " 打开模块就是新版界面；隧道几秒内自动重连。"
+    # 安装器还会把这次安装记成「待重启生效」；新版其实已经在跑，
+    # 等安装器退出后清掉待生效标记，下次安装就不会被拦（版本对得上才清）。
+    _vc=$(grep '^versionCode=' "$MODPATH/module.prop" 2>/dev/null | head -n 1 | cut -d= -f2-)
+    nohup sh -c "sleep 15; _lvc=\$(grep '^versionCode=' $LIVE/module.prop 2>/dev/null | head -n 1 | cut -d= -f2-); if [ \"\$_lvc\" = \"$_vc\" ]; then rm -rf /data/adb/modules_update/muse-phone; rm -f $LIVE/update; echo \"\$(date '+%F %T') 已清待重启标记（热更新已生效）\" >> /data/adb/muse-hotupdate.log; fi" >/dev/null 2>&1 &
+  else
+    ui_print " ⚠️ 热更新没成功（已自动回滚旧版，服务照常跑）。"
+    ui_print " 重启手机后新版会按正常流程生效。"
+  fi
+else
+  ui_print " 安装完成，重启后打开模块。已认证过的直接进主界面，不用重走向导。"
+  ui_print " 以后升级不用重启手机：新版安装包放 Download，打开模块在工具页点「热更新」即可。"
+fi

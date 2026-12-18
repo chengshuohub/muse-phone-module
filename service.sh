@@ -96,6 +96,32 @@ state_label() {
     *) echo "$1";;
   esac
 }
+# 模块简介带运行状态：状态变化时改 module.prop 的 description 一行，
+# 模块列表刷新就能看到（🟢已连接/🟡连接中/⚪已停止等，带 frpc PID）。
+# 内容没变不写文件（状态每 3 秒写一次，不能跟着反复改简介）。
+update_module_desc() { # $1=state $2=frpc_pid
+  case "$1" in
+    connected) _icon="🟢"; _label="已连接";;
+    connecting) _icon="🟡"; _label="连接中";;
+    waiting_wifi) _icon="🟡"; _label="等待 WiFi";;
+    unauthenticated) _icon="🔴"; _label="未认证";;
+    stopped) _icon="⚪"; _label="已停止";;
+    *) _icon="⚪"; _label="$1";;
+  esac
+  _desc="让 Muse 操作这台手机 · $_icon $_label"
+  case "$2" in ''|*[!0-9]*) ;; *) _desc="$_desc [PID: $2]";; esac
+  _prop="$MODDIR/module.prop"
+  [ -f "$_prop" ] || return 0
+  _cur=$(grep '^description=' "$_prop" 2>/dev/null | head -n 1 | cut -d= -f2-)
+  [ "$_cur" = "$_desc" ] && return 0
+  _ptmp=$(mktemp "$MODDIR/.module.prop.XXXXXX" 2>/dev/null) || return 0
+  if grep -v '^description=' "$_prop" > "$_ptmp" 2>/dev/null; then
+    echo "description=$_desc" >> "$_ptmp"
+    chmod 644 "$_ptmp" 2>/dev/null
+    mv "$_ptmp" "$_prop" 2>/dev/null
+  fi
+  rm -f "$_ptmp"
+}
 # write_tunnel_status <state> <detail> <frpc_pid>
 write_tunnel_status() {
   _state=$1; _detail=$(clean_val "$2"); _fpid=$3
@@ -113,12 +139,15 @@ write_tunnel_status() {
     echo "detail=$_detail"
     echo "pid=$_fpid"
     echo "net_mode=$(net_mode)"
+    if relay_on; then echo "relay=cloudflare"; else echo "relay=direct"; fi
+    echo "relay_host=$(relay_conf_val host)"
     echo "wifi=$_wifi"
     echo "conflict_count=$_conflicts"
     echo "since=$_since"
     echo "updated=$(now_s)"
   } > "$_tmp" 2>/dev/null && mv "$_tmp" "$TUNNEL_STATUS" 2>/dev/null
   rm -f "$_tmp"
+  update_module_desc "$_state" "$_fpid"
 }
 # write_adb_status <firewall ok|fail> <adb on|off|blocked> <detail>
 write_adb_status() {
@@ -266,7 +295,22 @@ server_port() {
 config_fp() {
   cat /data/adb/muse-server.conf /data/adb/muse-switch.conf \
       /data/adb/muse-defports.conf /data/adb/muse-scan-ports.conf \
-      /data/adb/muse-ports.conf "$MODDIR/frpc.toml" 2>/dev/null | cksum
+      /data/adb/muse-ports.conf /data/adb/muse-relay.conf \
+      "$MODDIR/frpc.toml" 2>/dev/null | cksum
+}
+# Cloudflare 中转开关（工具页保存到 muse-relay.conf，gen.sh 生成 wss 配置）：
+# 状态判定要认中转端口（默认 443），不能还盯着直连隧道端口判已连接。
+relay_conf_val() {
+  trim "$(grep "^$1=" /data/adb/muse-relay.conf 2>/dev/null | head -n 1 | cut -d= -f2-)"
+}
+relay_on() { [ "$(relay_conf_val enabled)" = 1 ]; }
+peer_port() {
+  if relay_on; then
+    _rp=$(relay_conf_val port)
+    if valid_port "$_rp"; then printf '%s' "$_rp"; else printf '443'; fi
+  else
+    server_port
+  fi
 }
 
 # ---- 真实连接判定：进程活着 + 到服务器的连接已建立 + 本次启动后认证成功日志 ----
@@ -312,7 +356,7 @@ supervisor_alive() {
   kill -0 "$SUP_WATCH" 2>/dev/null
 }
 established_ok() { # $1=frpc pid
-  _sport=$(server_port)
+  _sport=$(peer_port)
   if ss -tnp state established 2>/dev/null | grep "pid=$1," | grep -qE ":$_sport( |$)"; then
     return 0
   fi
@@ -468,8 +512,15 @@ adb_worker() {
 # ---- frpc 运行期间的看守：状态判定 + 主动断开条件 ----
 # 仅 WiFi 模式切到流量（或模式刚切成仅 WiFi 且不在 WiFi）真断 frpc；
 # 停止标记/重启请求/改配置/认证失效同样真断，并写明原因供主循环区分。
+# 网络指纹：本机全局 IPv4 地址集合。WiFi↔流量切换、飞行模式换出口时地址会变，
+# 旧连接绑在旧网络上必死，与其等心跳超时，不如立刻杀掉 frpc 用新网络重拨。
+net_fingerprint() {
+  ip -4 addr show scope global 2>/dev/null | grep 'inet ' | awk '{print $2}' | sort | tr '\n' ' '
+}
 frpc_watcher() { # $1=frpc pid $2=日志偏移 $3=配置指纹 $4=重启标记
   _fpid=$1; _offset=$2; _fp=$3; _rst=$4
+  _watch_start=$(now_s); _last_ok=$_watch_start
+  _net_fp0=$(net_fingerprint)
   while kill -0 "$_fpid" 2>/dev/null; do
     if ! supervisor_alive; then
       echo supervisor > "$REASON_FILE"; kill "$_fpid" 2>/dev/null; return 0
@@ -495,12 +546,31 @@ frpc_watcher() { # $1=frpc pid $2=日志偏移 $3=配置指纹 $4=重启标记
         return 0
       fi
     fi
+    # 网络变了（切 WiFi/流量、飞行模式换出口）：旧连接必死，立刻重拨，
+    # 不等心跳超时。启动后 10 秒内不判，避免刚启动地址还没稳就误杀。
+    _net_fp1=$(net_fingerprint)
+    if [ -n "$_net_fp0" ] && [ -n "$_net_fp1" ] && [ "$_net_fp1" != "$_net_fp0" ] \
+       && [ $(( $(now_s) - _watch_start )) -ge 10 ]; then
+      echo netchange > "$REASON_FILE"
+      log_t "网络已切换（地址变化），立刻用新网络重连隧道"
+      kill "$_fpid" 2>/dev/null
+      return 0
+    fi
     if established_ok "$_fpid" && auth_log_ok "$_offset"; then
+      _last_ok=$(now_s)
       write_tunnel_status connected "已连接服务器，认证成功" "$_fpid"
     elif established_ok "$_fpid"; then
       write_tunnel_status connecting "已连上服务器，等待认证" "$_fpid"
     else
       write_tunnel_status connecting "正在连接服务器" "$_fpid"
+    fi
+    # 半死看门狗：进程还活着但 60 秒没确认连上（回程丢包时连接假死、
+    # frpc 自己不退出），杀掉重拨，不无限等下去。
+    if [ $(( $(now_s) - _last_ok )) -ge 60 ]; then
+      echo stale > "$REASON_FILE"
+      log_t "隧道 60 秒没确认连上（连接可能假死），杀掉重拨"
+      kill "$_fpid" 2>/dev/null
+      return 0
     fi
     sleep 3
   done
@@ -511,26 +581,28 @@ tunnel_worker() {
   FRPC_PID=""; WATCH_PID=""
   trap '[ -n "$WATCH_PID" ] && kill "$WATCH_PID" 2>/dev/null; [ -n "$FRPC_PID" ] && kill "$FRPC_PID" 2>/dev/null; exit 0' TERM INT
   SUP_WATCH=$(claim_supervisor)
-  backoff=10; last_notify=0
+  # 快速重连退避：2 秒起、翻倍、30 秒封顶。原来 10 秒起翻倍到 300 秒，
+  # 断一次最长等 5 分钟；移动回程丢包时连接本就活十几秒，慢退避等于长期断线。
+  backoff=2; last_notify=0
   while true; do
     if ! supervisor_alive; then
       log_t "supervisor 已退出，隧道 worker 退出避免双跑"
       exit 0
     fi
     if [ -f /data/adb/tunnel.stop ]; then
-      backoff=10
+      backoff=2
       write_tunnel_status stopped "已手动停止" ""
       sleep_interruptible 10
       continue
     fi
     if [ "$(net_mode)" = wifi ] && ! wifi_ok; then
-      backoff=10
+      backoff=2
       write_tunnel_status waiting_wifi "仅 WiFi 模式，当前不在 WiFi，等待 WiFi 后自动连接" ""
       sleep_interruptible 10
       continue
     fi
     if ! auth_ok; then
-      backoff=10
+      backoff=2
       write_tunnel_status unauthenticated "还没完成认证（服务器/密钥无效），不启动隧道" ""
       sleep_interruptible 10
       continue
@@ -580,32 +652,37 @@ tunnel_worker() {
     reason=$(cat "$REASON_FILE" 2>/dev/null)
     now=$(now_s); runtime=$((now - start_ts))
     _was=$(grep '^state=' "$TUNNEL_STATUS" 2>/dev/null | head -n 1 | cut -d= -f2-)
-    if [ "$runtime" -ge 300 ] || [ "$_was" = connected ]; then backoff=10; fi
+    if [ "$runtime" -ge 300 ] || [ "$_was" = connected ]; then backoff=2; fi
     case "$reason" in
       supervisor)
         log_t "supervisor 已退出，隧道 worker 退出避免双跑"
         exit 0;;
       wifi)
-        backoff=10
+        backoff=2
         write_tunnel_status waiting_wifi "仅 WiFi 模式，WiFi 已断开，等待 WiFi 后自动连接" ""
         sleep 2; continue;;
       stop)
-        backoff=10
+        backoff=2
         write_tunnel_status stopped "已手动停止" ""
         sleep 2; continue;;
       restart|config)
-        backoff=10
+        backoff=2
         log_t "隧道主动重启（$reason），不发断开通知"
         write_tunnel_status connecting "正在重启隧道" ""
         sleep 2; continue;;
+      stale|netchange)
+        backoff=2
+        log_t "隧道快速重连（$reason），不发断开通知"
+        write_tunnel_status connecting "正在重新连接服务器" ""
+        sleep 1; continue;;
       unauth)
-        backoff=10
+        backoff=2
         write_tunnel_status unauthenticated "认证已失效，隧道已断开" ""
         sleep 2; continue;;
     esac
     if [ -f /data/adb/tunnel.stop ] || [ "$rc" = 0 ] || [ "$rc" = 143 ] || [ "$(config_fp)" != "$fp_before" ]; then
       log_t "隧道主动停止/改配置重启（rc=$rc），不发断开通知"
-      backoff=10
+      backoff=2
       sleep 2
       continue
     fi
@@ -617,10 +694,10 @@ tunnel_worker() {
     fi
     if ! sleep_interruptible "$backoff"; then
       log_t "退避等待被打断（改配置/停止标记/重启请求/网络变化），立刻重判"
-      backoff=10
+      backoff=2
       continue
     fi
-    backoff=$((backoff * 2)); [ "$backoff" -gt 300 ] && backoff=300
+    backoff=$((backoff * 2)); [ "$backoff" -gt 30 ] && backoff=30
   done
 }
 
@@ -727,10 +804,24 @@ root_worker() {
   done
 }
 
+
+# ---- 通知转发 worker（默认关，界面开关 /data/adb/muse-notify.enabled）----
+notify_worker() {
+  trap 'exit 0' TERM INT
+  SUP_WATCH=$(claim_supervisor)
+  while true; do
+    supervisor_alive || exit 0
+    if [ -f /data/adb/muse-notify.enabled ]; then
+      sh "$MODDIR/notify.sh" 2>/dev/null
+    fi
+    sleep 15
+  done
+}
+
 # ---- supervisor：拉起并看守两个 worker；锁被别人拿走就退出（42=不要重启）----
 supervisor() {
-  ADB_PID=""; TUN_PID=""; ROOT_PID=""
-  trap '[ -n "$ADB_PID" ] && kill "$ADB_PID" 2>/dev/null; [ -n "$TUN_PID" ] && kill "$TUN_PID" 2>/dev/null; [ -n "$ROOT_PID" ] && kill "$ROOT_PID" 2>/dev/null; _fp=$(frpc_pid); [ -n "$_fp" ] && kill "$_fp" 2>/dev/null; write_tunnel_status stopped "服务已停止" ""; exit 0' TERM INT
+  ADB_PID=""; TUN_PID=""; ROOT_PID=""; NOTIFY_PID=""
+  trap '[ -n "$ADB_PID" ] && kill "$ADB_PID" 2>/dev/null; [ -n "$TUN_PID" ] && kill "$TUN_PID" 2>/dev/null; [ -n "$ROOT_PID" ] && kill "$ROOT_PID" 2>/dev/null; [ -n "$NOTIFY_PID" ] && kill "$NOTIFY_PID" 2>/dev/null; _fp=$(frpc_pid); [ -n "$_fp" ] && kill "$_fp" 2>/dev/null; write_tunnel_status stopped "服务已停止" ""; exit 0' TERM INT
   while [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ]; do sleep 2; done
   sleep 5
   rotate_log "$LOG"; rotate_log "$TLOG"
@@ -749,6 +840,8 @@ supervisor() {
   TUN_PID=$!
   root_worker &
   ROOT_PID=$!
+  notify_worker &
+  NOTIFY_PID=$!
   while true; do
     sleep 5
     if ! lock_is_ours; then
@@ -756,6 +849,7 @@ supervisor() {
       [ -n "$ADB_PID" ] && kill "$ADB_PID" 2>/dev/null
       [ -n "$TUN_PID" ] && kill "$TUN_PID" 2>/dev/null
       [ -n "$ROOT_PID" ] && kill "$ROOT_PID" 2>/dev/null
+      [ -n "$NOTIFY_PID" ] && kill "$NOTIFY_PID" 2>/dev/null
       _fp=$(frpc_pid); [ -n "$_fp" ] && kill "$_fp" 2>/dev/null
       exit 42
     fi
@@ -776,6 +870,12 @@ supervisor() {
       log_a "root 通道守护进程退出，重新拉起"
       root_worker &
       ROOT_PID=$!
+    fi
+    if ! kill -0 "$NOTIFY_PID" 2>/dev/null; then
+      wait "$NOTIFY_PID" 2>/dev/null
+      log_a "通知转发守护进程退出，重新拉起"
+      notify_worker &
+      NOTIFY_PID=$!
     fi
   done
 }
@@ -829,6 +929,8 @@ print_status() {
   echo "detail=$_detail"
   echo "pid=$_fpid"
   echo "net_mode=$(net_mode)"
+  if relay_on; then echo "relay=cloudflare"; else echo "relay=direct"; fi
+  echo "relay_host=$(relay_conf_val host)"
   if wifi_ok; then echo "wifi=ok"; else echo "wifi=no"; fi
   echo "updated=$(now_s)"
 }

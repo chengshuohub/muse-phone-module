@@ -183,7 +183,9 @@ if [ ! -f "\$MARK" ]; then
     echo "PROGRESS 65% 已备份原 frps 服务文件到 \$BAK_SVC（卸载时恢复）"
   fi
 fi
-printf 'bindPort=%s\nproxyBindAddr="127.0.0.1"\nauth.method="token"\nauth.token="%s"\n' $TPORT "\$TOKEN" > /etc/frp/frps.toml
+# 稳定性：心跳超时 30 秒（默认 90，半死连接拖太久）、复用通道心跳 10 秒保 NAT、
+# 预建工作连接上限 10（配合手机端 poolCount）。旧服务器重部署一次才生效。
+printf 'bindPort=%s\nproxyBindAddr="127.0.0.1"\nauth.method="token"\nauth.token="%s"\ntransport.heartbeatTimeout=30\ntransport.tcpMuxKeepaliveInterval=10\ntransport.maxPoolCount=10\n' $TPORT "\$TOKEN" > /etc/frp/frps.toml
 chmod 600 /etc/frp/frps.toml 2>/dev/null || true
 echo "PROGRESS 80% 启动隧道服务"
 # 有 systemctl 命令不等于 systemd 在运行（容器/WSL/其它 init 都有假 systemctl）：

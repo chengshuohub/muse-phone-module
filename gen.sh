@@ -13,6 +13,7 @@ TMP=$MODDIR/.frpc.toml.tmp.$$
 LOCK_TOKEN="$$-$(date +%s 2>/dev/null)"
 HAVE_LOCK=0
 PROXY_LIST=""; PROXY_N=0; SWITCH_SOURCE=unknown
+RELAY_MODE=direct; RELAY_HOST=""; RELAY_PORT=443
 
 trim() { printf '%s' "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
 getconf() { grep "^$1=" "$CONF" 2>/dev/null | head -n 1 | cut -d= -f2-; }
@@ -54,6 +55,9 @@ write_gen_status() { # $1=result $2=detail
       echo "conflict$_i=$(clean_val "$_line")"
     done
     echo "switch_source=$SWITCH_SOURCE"
+    echo "relay=$RELAY_MODE"
+    echo "relay_host=$RELAY_HOST"
+    echo "relay_port=$RELAY_PORT"
     echo "updated=$(date +%s 2>/dev/null)"
   } > "$_stmp" 2>/dev/null && chmod 600 "$_stmp" 2>/dev/null && mv "$_stmp" "$GENSTATUS" 2>/dev/null
   rm -f "$_stmp"
@@ -131,6 +135,13 @@ serverPort = 7000
 loginFailExit = false
 auth.method = "token"
 auth.token = ""
+transport.tcpMux = true
+transport.tcpMuxKeepaliveInterval = 10
+transport.heartbeatInterval = 10
+transport.heartbeatTimeout = 30
+transport.dialServerTimeout = 10
+transport.dialServerKeepalive = 15
+transport.poolCount = 5
 EOF2
   if [ -s "$TMP" ] && mv "$TMP" "$MODDIR/frpc.toml"; then
     chmod 600 "$MODDIR/frpc.toml" 2>/dev/null
@@ -144,12 +155,57 @@ EOF2
   exit 1
 fi
 
+# Cloudflare 中转（可选，默认关）：/data/adb/muse-relay.conf 里 enabled=1 时，
+# frpc 改走 wss 连中转域名 443（Cloudflare 终止 TLS 后把 WebSocket 转给服务器 frps），
+# 不再直连服务器 IP，移动出口换 IP/回程丢包时更稳，代价多一跳延迟。
+# 前提：域名已在 Cloudflare 开代理（橙云）指向服务器，且源站端口是 Cloudflare
+# 支持的 HTTPS 端口（443/8443/2087/2096/2053/2083）、frps 就监听在那个端口
+# （部署时把隧道端口填成那个端口），或服务器上跑 cloudflared 把域名转到 frps。
+# 域名/端口不合法时不硬连：记冲突并改走直连，隧道不因中转配置写错而全断。
+EFF_SERVER=$SERVER; EFF_PORT=$SPORT; PROTO_LINE=""
+if [ -f /data/adb/muse-relay.conf ]; then
+  _ren=$(trim "$(grep '^enabled=' /data/adb/muse-relay.conf 2>/dev/null | head -n 1 | cut -d= -f2-)")
+  if [ "$_ren" = 1 ]; then
+    _rhost=$(trim "$(grep '^host=' /data/adb/muse-relay.conf 2>/dev/null | head -n 1 | cut -d= -f2-)")
+    _rport_raw=$(trim "$(grep '^port=' /data/adb/muse-relay.conf 2>/dev/null | head -n 1 | cut -d= -f2-)")
+    [ -z "$_rport_raw" ] && _rport_raw=443
+    _rport=$(valid_port "$_rport_raw")
+    _rhost_ok=1
+    case "$_rhost" in ''|.*|*.|*..*|-*|*-|*.-*|*-.*|*[!A-Za-z0-9.-]*) _rhost_ok=0;; esac
+    case "$_rhost" in *.*) ;; *) _rhost_ok=0;; esac
+    case "$_rhost" in *[!0-9.]*) ;; *) _rhost_ok=0;; esac
+    [ ${#_rhost} -le 253 ] || _rhost_ok=0
+    if [ "$_rhost_ok" = 1 ] && [ -n "$_rport" ]; then
+      RELAY_MODE=cloudflare; RELAY_HOST=$_rhost; RELAY_PORT=$_rport
+      EFF_SERVER=$_rhost; EFF_PORT=$_rport
+      PROTO_LINE='transport.protocol = "wss"'
+    else
+      add_conflict "Cloudflare 中转域名/端口不合法（host=$_rhost port=$_rport_raw），已改走直连；在工具页改对域名再保存"
+    fi
+  fi
+fi
+
+# 稳定性参数（直连/中转都生效）：
+# - tcpMuxKeepaliveInterval 10 秒：复用通道心跳，保 NAT 映射不被运营商回收
+#   （默认 30 秒，移动网络 NAT 超时短，映射死了连接就假死）
+# - heartbeatInterval/Timeout 10/30 秒：应用层心跳，连接真死了 30 秒内发现并重连
+#   （默认 tcpMux 开时应用心跳是关的、超时 90 秒，半死连接拖很久）
+# - dialServerKeepalive 15 秒：底层 TCP 保活探针（默认 7200 秒，等于没有）
+# - poolCount 5：预建工作连接，Muse 连进来时不用现建，少一次往返等待
 cat > "$TMP" <<EOF2
-serverAddr = "$(toml_escape "$SERVER")"
-serverPort = $SPORT
+serverAddr = "$(toml_escape "$EFF_SERVER")"
+serverPort = $EFF_PORT
 loginFailExit = false
 auth.method = "token"
 auth.token = "$(toml_escape "$TOKEN")"
+$PROTO_LINE
+transport.tcpMux = true
+transport.tcpMuxKeepaliveInterval = 10
+transport.heartbeatInterval = 10
+transport.heartbeatTimeout = 30
+transport.dialServerTimeout = 10
+transport.dialServerKeepalive = 15
+transport.poolCount = 5
 EOF2
 [ -s "$TMP" ] || { echo "gen: 配置写入失败" >&2; write_gen_status error "配置写入失败"; exit 1; }
 
