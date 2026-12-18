@@ -100,7 +100,12 @@ try_release_api() {
 API_URL="https://api.github.com/repos/$REPO/releases/latest?t=$TS"
 RAW_URL="https://raw.githubusercontent.com/$REPO/main/module.prop?t=$TS"
 
-# 第一阶段：直连多来源全部读取后取最高，不因首个来源返回旧版本提前结束
+# 第一阶段：本机代理可用时优先经代理读取 GitHub（手机直连 GitHub 常被阻断），
+# 同时读取 CDN 来源，全部取最高有效版本。
+if (exec 3<>/dev/tcp/127.0.0.1/7890) 2>/dev/null; then
+  try_release_api "$API_URL" "http://127.0.0.1:7890" 6
+  try_prop "$RAW_URL" "http://127.0.0.1:7890" 6
+fi
 try_release_api "$API_URL" "" 6
 try_prop "$RAW_URL" "" 6
 try_prop "https://cdn.jsdelivr.net/gh/$REPO@latest/module.prop" "" 6

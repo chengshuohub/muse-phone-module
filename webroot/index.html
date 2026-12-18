@@ -62,7 +62,7 @@ body{padding:14px 14px 28px}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .fbox{padding:12px;border-radius:16px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09)}
 .fbox .ft{font-weight:800;margin-bottom:4px}.fbox .fd{color:#9fb0d0;font-size:12.5px;line-height:1.6}
-.histbox{max-height:240px;overflow-y:auto;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:6px 12px;background:rgba(3,7,20,.35);scrollbar-width:thin}
+.histcard{width:calc(100% + 28px);margin-left:-14px;border-radius:0;padding:16px 14px}.histbox{width:100%;max-height:calc(100vh - 300px);min-height:320px;overflow-y:auto;border:0;border-radius:0;padding:0;background:transparent;scrollbar-width:thin}.histbox .hrow{display:block;padding:12px 0}.histbox .htime{display:block;margin-bottom:5px}
 .hrow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13.5px}
 .hrow:last-child{border:0}.htime{color:#8ea0c2;flex:none;font-variant-numeric:tabular-nums}
 .hcount{flex:none;font-size:11.5px;font-weight:800;color:#c7d2fe;background:rgba(99,102,241,.25);border:1px solid rgba(129,140,248,.4);padding:2px 8px;border-radius:999px}
@@ -78,7 +78,7 @@ body.monet .card{background:linear-gradient(155deg,color-mix(in srgb,var(--accen
 body.pureblack{background:#000!important}
 body.pureblack .tabs{background:rgba(0,0,0,.92)}
 body.pureblack .card{background:#0b0b0d;border-color:rgba(255,255,255,.10);box-shadow:none}
-body.pureblack input,body.pureblack pre,body.pureblack .histbox{background:#050505}
+body.pureblack input,body.pureblack pre{background:#050505}body.pureblack .histbox{background:transparent}
 body.noblur .tabs{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(11,16,38,.97)}
 body.pureblack.noblur .tabs{background:#000}
 body.style-material3 .card{border-radius:28px;background:rgba(255,255,255,.07);box-shadow:none}
@@ -163,7 +163,7 @@ input{background:rgba(0,0,0,.35);border-color:var(--line);box-shadow:none}
 .subnav button.active{background:var(--accent);border-color:transparent;color:#fff}
 .descfold{display:none}
 .descfold.open{display:block}
-.descbtn{width:auto;padding:5px 12px;font-size:12.5px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);margin:0 0 10px}
+.descbtn{display:block;width:100%;text-align:left;padding:8px 14px;font-size:12.5px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);margin:8px 0 10px;box-shadow:none}
 .preset-row{display:flex;gap:8px;flex-wrap:wrap}
 .preset-btn{width:auto;flex:1;min-width:30%;padding:10px 6px;font-size:13px;border-radius:12px;color:#fff;border:2px solid transparent}
 .preset-btn.sel{border-color:#fff}
@@ -190,7 +190,7 @@ button{background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--
 .tutorial-btn{display:block;text-align:center;text-decoration:none;padding:13px;border-radius:14px;color:#fff;font-weight:800;font-size:15px;background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--accent3));margin-top:10px}
 </style></head><body class="locked">
 <div id="totalprog"><div class="tp-row"><span id="totalproglabel">正在处理</span><span id="totalprogpct">0%</span></div><div class="tp-track"><div id="totalprogbar"></div></div></div>
-<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>供 Muse 远程操作本设备</p><span class="ver" id="verBadge" title="点击检测是否为最新版本" onclick="checkLatest()">v1.6 · 点击检测更新</span><div id="vermsg"></div></div>
+<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>供 Muse 远程操作本设备</p><span class="ver" id="verBadge" title="点击检测是否为最新版本" onclick="checkLatest()">v1.9 · 点击检测更新</span><div id="vermsg"></div></div>
 <div class="tabs">
 <div class="tab active" data-tab="0" onclick="showTab(0,this)"><i>●</i>状态</div>
 <div class="tab" data-tab="1" onclick="showTab(1,this)"><i>⇄</i>连接</div>
@@ -263,14 +263,14 @@ button{background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--
 </div><p style="color:#94a3b8;font-size:13px;line-height:1.7;margin:12px 0 0">「重启隧道」只重新连接隧道，不停止全部模块服务。「网络模式」按钮显示当前模式，点击后在「所有网络」与「仅 WiFi」之间切换：所有网络允许 WiFi 和移动数据连接；仅 WiFi 时不经移动数据连接，连上 WiFi 后自动连接。「测试通道连接」依次检查当前连接方式、域名解析、到服务器或中转入口的 TCP 连接、隧道进程、已建立连接和登录日志，不会重启隧道。「停止服务」会停止隧道及全部守护进程，Muse 将无法连接本设备；停止后该按钮变为「启动服务」，可重新启动全部守护进程并连接隧道。</p><div id="msg" style="text-align:left;color:#4ade80;font-size:13px;line-height:1.7;margin-top:10px;white-space:pre-line"></div></div>
 </div><div class="page gated" id="page1"><div class="subnav" id="subnav1"><button class="active" data-sub="who" onclick="showSub(1,'who',this)">当前连接</button><button data-sub="hist" onclick="showSub(1,'hist',this)">连接历史</button><button data-sub="ports" onclick="showSub(1,'ports',this)">端口</button></div>
 <div class="card" data-subcat="1-who"><h2><span class="ic">🔌</span>当前连接设备<button class="refreshbtn" onclick="loadAdb()">↻ 刷新</button></h2><p class="desc2">显示当前与本设备建立连接的连接方。</p><div id="adbconns">正在加载…</div></div>
-<div class="card" data-subcat="1-hist" style="display:none"><h2><span class="ic">🕘</span>连接历史</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">逐条显示连接与断开的时间、事件类型、来源与对端、服务端口、方向、连接方式、持续时间及结果，便于监督。历史记录仅保存在本设备，不显示隧道密钥。</p><div id="adbhist" class="histbox">正在加载…</div></div>
+<div class="card histcard" data-subcat="1-hist" style="display:none"><h2><span class="ic">🕘</span>连接历史</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">逐条显示连接与断开的时间、事件类型、来源与对端、服务端口、方向、连接方式、持续时间及结果，便于监督。历史记录仅保存在本设备，不显示隧道密钥。</p><div id="adbhist" class="histbox">正在加载…</div></div>
 <div class="card" data-subcat="1-ports" style="display:none"><h2><span class="ic">🔌</span>端口</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px;line-height:1.7">默认仅转发设备操作端口 5555（服务器本地端口 15555）。其他端口不在此处预设或选择；如需转发，必须先扫描本设备正在监听的 TCP 服务，再在扫描结果中勾选添加。扫描结果将标注用途、风险、应用与监听地址，未知或高风险端口请勿开启。</p>
 <div class="row"><span>设备操作 <span class="k">本机端口 5555 → 服务器端口 15555</span></span><span class="badge">默认转发</span></div>
 <h2 style="font-size:15px;margin-top:18px"><span class="ic">🔍</span>扫描添加端口</h2>
 <div class="grid"><button id="scanbtn" onclick="scanPorts()">扫描本设备服务</button><button id="scanfold" onclick="toggleScanFold()" style="display:none;background:linear-gradient(135deg,#64748b,#475569)">收起扫描结果</button></div>
 <div id="scanlist" style="margin-top:10px"></div>
 <div id="scanmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px"></div>
-<button id="scansave" onclick="saveScan()" style="display:none">保存扫描转发</button>
+<button id="scansave" onclick="saveScan()" disabled style="margin-top:12px">保存勾选端口</button>
 </div>
 </div><div class="page gated" id="page2">
 <div class="toolnav"><button class="toolnavbtn active" data-cat="look" onclick="showToolCat('look',this)">🎨 外观</button><button class="toolnavbtn" data-cat="safe" onclick="showToolCat('safe',this)">🔐 权限</button><button class="toolnavbtn" data-cat="check" onclick="showToolCat('check',this)">🔔 提醒检查</button><button class="toolnavbtn" data-cat="relay" onclick="showToolCat('relay',this)">☁️ 中转</button><button class="toolnavbtn" data-cat="server" onclick="showToolCat('server',this)">🔁 服务器管理</button></div>
@@ -361,6 +361,8 @@ button{background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--
 </div>
 <div class="card"><h2><span class="ic">🐙</span>GitHub</h2>
 <p class="desc2">源码、版本发布与问题反馈均在 GitHub 仓库维护。下载安装包时，请核对版本号与 Release 说明。</p>
+<div class="row"><span class="k">制作人</span><span>Shuozi</span></div>
+<div class="row"><span class="k">GitHub 账号</span><a href="https://github.com/chengshuohub" target="_blank" rel="noopener">chengshuohub</a></div>
 <div class="row"><span class="k">仓库</span><a href="https://github.com/chengshuohub/muse-phone-module" target="_blank" rel="noopener">chengshuohub/muse-phone-module</a></div>
 <div class="row"><span class="k">版本发布</span><a href="https://github.com/chengshuohub/muse-phone-module/releases" target="_blank" rel="noopener">GitHub Releases</a></div>
 <div class="row"><span class="k">问题反馈</span><a href="https://github.com/chengshuohub/muse-phone-module/issues" target="_blank" rel="noopener">GitHub Issues</a></div>
@@ -909,10 +911,10 @@ async function measureLatency(det){
  const el2=document.getElementById('latency');if(!el2)return;
  const kv=execBad(r)?null:parseStatusKV(r);
  const ms=kv&&/^\d+$/.test(kv.latency_ms||'')?+kv.latency_ms:null;
- if(ms===null){LAST_LATENCY='无法测量（目标无响应）';el2.textContent=LAST_LATENCY;return;}
+ if(ms===null){LAST_LATENCY='暂时无法准确测量（不显示假延迟）';el2.textContent=LAST_LATENCY;return;}
  const q=ms<100?'快':ms<300?'一般':ms<600?'较慢':'缓慢';
  const via=det&&det.relay==='cloudflare'?'，经中转中转':'';
- LAST_LATENCY=ms+' 毫秒（'+q+via+'）';el2.textContent=LAST_LATENCY;
+ const method=kv.method==='ping'?'ICMP 往返':kv.method==='app'?'应用响应估算':'往返';LAST_LATENCY='约 '+ms+' 毫秒（'+q+'，'+method+via+'）';el2.textContent=LAST_LATENCY;
 }
 async function load(manual){
  if(LOAD_BUSY||!AUTHED)return;LOAD_BUSY=true;try{
@@ -1074,7 +1076,8 @@ async function act(a){
     '连接方式：'+(ctl.mode==='cloudflare'?'Cloudflare 中转':'直连服务器'),
     '测试目标：'+(ctl.host||'未配置')+':'+(ctl.port||'—'),
     '域名解析：'+yn(ctl.dns),
-    'TCP 连接：'+yn(ctl.tcp)+(ctl.latency_ms?'（约 '+ctl.latency_ms+' 毫秒）':''),
+    'TCP 连接：'+yn(ctl.tcp)+'（入口可达）',
+    '往返延迟：'+(ctl.latency_ms?('约 '+ctl.latency_ms+' 毫秒（'+(ctl.latency_method==='ping'?'ICMP 往返':ctl.latency_method==='app'?'应用响应估算':'往返')+'）'):'暂时无法准确测量（本机代理/TUN 下建连耗时不代表服务器延迟，不显示假延迟）'),
     '模块服务：'+(ctl.service==='running'?'✅ 运行中':ctl.service==='stopped'?'❌ 已停止':'⚠️ 无法确认'),
     '隧道进程：'+(ctl.frpc==='running'?'✅ 运行中'+(ctl.pid?'（进程 '+ctl.pid+'）':''):'❌ 未运行'),
     '已建立连接：'+yn(ctl.established),
@@ -1324,20 +1327,45 @@ async function saveRelay(){
  }finally{btn.disabled=false;setTimeout(load,1000);}
 }
 
-const CUR_VERSION='v1.6';
+const CUR_VERSION='v1.9';
 function verParts(v){const m=String(v||'').match(/(\d+)\.(\d+)(?:\.(\d+))?/);return m?[+m[1],+m[2],+(m[3]||0)]:null;}
 function verCmp(a,b){const x=verParts(a),y=verParts(b);if(!x||!y)return 0;for(let i=0;i<3;i++){if(x[i]!==y[i])return x[i]>y[i]?1:-1;}return 0;}
 let VER_CHECKING=false;
+async function fetchLatestWeb(){
+ const sources=[
+  ['https://api.github.com/repos/chengshuohub/muse-phone-module/releases/latest','release'],
+  ['https://cdn.jsdelivr.net/gh/chengshuohub/muse-phone-module@latest/module.prop','prop'],
+  ['https://fastly.jsdelivr.net/gh/chengshuohub/muse-phone-module@latest/module.prop','prop'],
+  ['https://gcore.jsdelivr.net/gh/chengshuohub/muse-phone-module@latest/module.prop','prop']
+ ];
+ let best='',found=0;
+ await Promise.all(sources.map(async ([url,kind])=>{
+  try{
+   const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),8000);
+   const r=await fetch(url+'?t='+Date.now(),{cache:'no-store',signal:ctl.signal,headers:{'Cache-Control':'no-cache'}});
+   clearTimeout(timer);if(!r.ok)return;
+   const txt=await r.text();
+   const m=kind==='release'?txt.match(/"tag_name"\s*:\s*"(v\d+\.\d+(?:\.\d+)?)"/):txt.match(/^version=(v\d+\.\d+(?:\.\d+)?)/m);
+   if(m){found++;if(!best||verCmp(m[1],best)>0)best=m[1];}
+  }catch(e){}
+ }));
+ return best?{latest:best,sources:found}:null;
+}
 async function checkLatest(){
  if(VER_CHECKING)return;VER_CHECKING=true;
  const msg=document.getElementById('vermsg'),badge=document.getElementById('verBadge');
+ let reason='';
  if(msg){msg.style.color='#9fb0d0';msg.textContent='正在检测最新版本…';}
  if(badge)badge.textContent=CUR_VERSION+' · 正在检测…';
  try{
-  const r=await exec('sh /data/adb/modules/muse-phone/versioncheck.sh '+CUR_VERSION,90000);
-  const m=String(r||'').match(/latest=(v[\d.]+)/);const reason=(String(r||'').match(/reason=([^\n]+)/)||[])[1]||'';const sources=(String(r||'').match(/sources=(\d+)/)||[])[1]||'';
-  if(execBad(r)||!m)throw new Error('no latest');
-  const latest=m[1];
+  let result=await fetchLatestWeb();
+  if(!result){
+   const r=await exec('sh /data/adb/modules/muse-phone/versioncheck.sh '+CUR_VERSION,90000);
+   const m=String(r||'').match(/latest=(v[\d.]+)/);reason=(String(r||'').match(/reason=([^\n]+)/)||[])[1]||'';const sources=(String(r||'').match(/sources=(\d+)/)||[])[1]||'';
+   if(!execBad(r)&&m)result={latest:m[1],sources:sources};
+  }
+  if(!result)throw new Error('no latest');
+  const latest=result.latest,sources=result.sources;
   const cmp=verCmp(latest,CUR_VERSION);
   if(cmp>0){
    if(msg){msg.style.color='#fbbf24';msg.innerHTML='有新版 '+esc(latest)+'（当前 '+esc(CUR_VERSION)+'）。请前往 <a href="https://github.com/chengshuohub/muse-phone-module/releases" target="_blank" rel="noopener">GitHub Releases</a> 下载新版安装包，并在管理器中刷入。';}
@@ -1350,7 +1378,7 @@ async function checkLatest(){
    if(badge)badge.textContent=CUR_VERSION+' · 暂时无法确认';
   }
  }catch(e){
-  if(msg){msg.style.color='#fbbf24';msg.textContent='暂时无法检测最新版本：'+(reason||'检测来源均未能读取')+'。请检查网络、代理或中转设置后再次点击检测。';}
+  if(msg){msg.style.color='#fbbf24';msg.textContent='暂时无法检测最新版本：'+(reason||'GitHub 与 CDN 检测来源均未能读取')+'。请检查网络或代理后再次点击检测。';}
   if(badge)badge.textContent=CUR_VERSION+' · 点击检测更新';
  }finally{VER_CHECKING=false;}
 }
@@ -1472,7 +1500,7 @@ async function scanPorts(){
       +addrLines
       +'<span style="font-size:12px;color:'+esc(RISK_COLOR[risk]||'#94a3b8')+'">风险：'+esc(risk)+'</span> <span class="k" style="font-size:12px">'+esc(desc)+'</span></span></label>';
   }).join('');
-  ss.style.display='none';ss.disabled=false;list.style.display='';const fb=document.getElementById('scanfold');fb.style.display='';fb.textContent='收起扫描结果（'+items.length+' 个）';
+  ss.style.display='';ss.disabled=false;list.style.display='';const fb=document.getElementById('scanfold');fb.style.display='';fb.textContent='收起扫描结果（'+items.length+' 个）';
   if(anyUnknown){msg.style.color='#fbbf24';msg.textContent='⚠️ 已保存的扫描转发无法读取（saved=unknown），已保留原勾选，保存前请核对勾选再保存';}
   else{msg.style.color='#9fb0d0';msg.textContent='扫描完成，勾选后点击保存';}
  }finally{SCAN_BUSY=false;btn.disabled=false;btn.textContent='重新扫描';}
@@ -1721,7 +1749,7 @@ function showSub(page,sub,btn){CUR_SUB[page]=sub;
 }
 /* long descriptions folded by default */
 function foldLongDesc(){
- document.querySelectorAll('.card > p').forEach(p=>{
+ document.querySelectorAll('.card > p').forEach(p=>{if(p.closest('#page4'))return;
   if(p.dataset.folded)return;
   const txt=(p.textContent||'').trim();
   if(txt.length<90)return;

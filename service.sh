@@ -1080,16 +1080,21 @@ test_channel() {
   for _b in /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
     [ -x "$_b" ] && _bb=$_b && break
   done
-  _start_ms=$(date +%s%3N 2>/dev/null)
-  case "$_start_ms" in ''|*[!0-9]*) _start_ms=$(( $(now_s) * 1000 ));; esac
+  # TCP 只判入口可达，不用建连耗时当延迟：TUN/代理会先完成本机握手，
+  # 测到的十几毫秒是本机代理层响应，不是到服务器的往返延迟。
   if [ -n "$_host" ] && valid_port "$_port"; then
     if [ -n "$_bb" ]; then "$_bb" nc -z -w 5 "$_host" "$_port" >/dev/null 2>&1 && _tcp=ok
     elif command -v nc >/dev/null 2>&1; then nc -z -w 5 "$_host" "$_port" >/dev/null 2>&1 && _tcp=ok
     fi
   fi
-  _end_ms=$(date +%s%3N 2>/dev/null)
-  case "$_end_ms" in ''|*[!0-9]*) _end_ms=$(( $(now_s) * 1000 ));; esac
-  if [ "$_tcp" = ok ] && [ "$_end_ms" -gt "$_start_ms" ]; then _latency=$((_end_ms - _start_ms)); fi
+  _latency=""; _latency_method=none
+  if [ "$_tcp" = ok ] && [ -f "$MODDIR/latency.sh" ]; then
+    _lat_out=$(sh "$MODDIR/latency.sh" 2>/dev/null)
+    _latency=$(printf '%s\n' "$_lat_out" | sed -n 's/^latency_ms=//p' | head -n 1)
+    _latency_method=$(printf '%s\n' "$_lat_out" | sed -n 's/^method=//p' | head -n 1)
+    case "$_latency" in ''|*[!0-9]*) _latency="";; esac
+    case "$_latency_method" in ping|app) ;; *) _latency_method=none; _latency="";; esac
+  fi
   _fpid=$(frpc_pid); _frpc=stopped; [ -n "$_fpid" ] && _frpc=running
   _est=fail; [ -n "$_fpid" ] && established_ok "$_fpid" && _est=ok
   _auth=fail; auth_log_ok_since_marker && _auth=ok
@@ -1111,6 +1116,7 @@ test_channel() {
   echo "dns=$_dns"
   echo "tcp=$_tcp"
   echo "latency_ms=$_latency"
+  echo "latency_method=$_latency_method"
   echo "service=$_service"
   echo "frpc=$_frpc"
   echo "pid=$_fpid"

@@ -228,5 +228,5 @@ if [ "$BOOTMODE" = true ] && [ "$MODPATH" != "$LIVE" ] && [ -z "$_missing" ]; th
   fi
 else
   ui_print " 安装完成，重启后打开模块。已认证过的直接进入主界面，无需重走向导。"
-  ui_print " 以后升级无需重启设备：新版安装包放入 Download，打开模块在工具页点击「热更新」即可。"
+  ui_print " 以后升级请从 GitHub Releases 下载新版安装包，在管理器中刷入。"
 fi
