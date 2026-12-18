@@ -1,0 +1,1375 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>反向隧道</title><style>*{box-sizing:border-box}
+body{margin:0;padding:18px 16px 32px;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#eef2ff;min-height:100vh;background:radial-gradient(600px 400px at 85% -5%,rgba(139,92,246,.38),transparent 60%),radial-gradient(520px 380px at -10% 22%,rgba(6,182,212,.28),transparent 60%),radial-gradient(500px 420px at 110% 78%,rgba(236,72,153,.20),transparent 60%),linear-gradient(165deg,#0b1026 0%,#111936 48%,#0a1428 100%);background-attachment:fixed}
+.header{text-align:center;margin:10px 0 18px}
+.logo{width:62px;height:62px;margin:0 auto 10px;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;color:#fff;background:linear-gradient(135deg,#38bdf8,#6366f1 55%,#c026d3);box-shadow:0 12px 32px rgba(99,102,241,.55),inset 0 1px 0 rgba(255,255,255,.45)}
+.header h1{font-size:25px;margin:0;letter-spacing:1px;background:linear-gradient(90deg,#fff,#a5b4fc,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.header p{color:#9fb0d0;font-size:13px;margin:7px 0 0}
+.ver{display:inline-block;margin-top:9px;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:700;color:#c7d2fe;background:rgba(99,102,241,.22);border:1px solid rgba(129,140,248,.45)}
+.tabs{display:flex;gap:7px;margin-bottom:16px;position:sticky;top:0;padding:10px 2px;z-index:10;background:rgba(11,16,38,.82);backdrop-filter:blur(14px);border-radius:18px}
+.tab{flex:1;padding:9px 0 8px;text-align:center;border-radius:14px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.07);color:#9fb0d0;font-size:13px;font-weight:700;cursor:pointer;transition:.2s}
+.tab i{display:block;font-style:normal;font-size:17px;margin-bottom:2px}
+.tab.active{color:#fff;background:linear-gradient(135deg,#0ea5e9,#6366f1 60%,#a855f7);border-color:transparent;box-shadow:0 8px 22px rgba(99,102,241,.5)}
+.page{display:none}.page.active{display:block}
+.card{position:relative;overflow:hidden;background:linear-gradient(155deg,rgba(255,255,255,.10),rgba(255,255,255,.045));border:1px solid rgba(255,255,255,.11);border-radius:22px;padding:19px;margin-bottom:15px;box-shadow:0 14px 34px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.10)}
+.card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,#38bdf8,#818cf8,#e879f9)}
+.card:nth-child(even):before{background:linear-gradient(180deg,#34d399,#22d3ee,#60a5fa)}
+.card h2{font-size:16px;color:#f1f5ff;margin:0 0 13px;letter-spacing:.5px;display:flex;align-items:center;gap:9px}
+.card h2 .ic{width:32px;height:32px;flex:none;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font-size:16px;background:linear-gradient(135deg,rgba(56,189,248,.35),rgba(168,85,247,.35));border:1px solid rgba(255,255,255,.14)}
+#authcard{background:linear-gradient(155deg,rgba(99,102,241,.28),rgba(14,165,233,.13) 55%,rgba(217,70,239,.14));border-color:rgba(129,140,248,.4)}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:9px}.on{background:#22c55e;box-shadow:0 0 12px #22c55e}.off{background:#fb7185;box-shadow:0 0 12px #fb7185}
+.big{font-size:21px;font-weight:800;padding:4px 0 8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:14px}.row:last-child{border:0}
+.k{color:#9fb0d0}
+.badge{background:linear-gradient(135deg,rgba(34,197,94,.28),rgba(16,185,129,.18));color:#6ee7b7;border:1px solid rgba(52,211,153,.4);font-size:12px;padding:3px 11px;border-radius:999px;font-weight:700;white-space:nowrap}
+.badge.off2{background:rgba(244,63,94,.18);color:#fda4af;border-color:rgba(251,113,133,.4)}
+button{padding:14px;border:0;border-radius:15px;background:linear-gradient(135deg,#0ea5e9,#6366f1 60%,#9333ea);color:#fff;font-size:15px;font-weight:800;width:100%;box-shadow:0 10px 24px rgba(79,70,229,.42),inset 0 1px 0 rgba(255,255,255,.35);cursor:pointer;transition:.15s}
+button:active{transform:scale(.98)}
+button:disabled{box-shadow:none;filter:saturate(.4)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input{box-sizing:border-box;width:100%;min-width:0;padding:13px 14px;border-radius:14px;border:1px solid rgba(148,163,255,.28);background:rgba(5,10,28,.62);color:#f1f5ff;font-size:15px;outline:none;box-shadow:inset 0 2px 8px rgba(0,0,0,.35)}
+input::placeholder{color:#64748b}
+input:focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.22)}
+input:disabled{opacity:.45}
+input[type=checkbox]{accent-color:#6366f1;padding:0;box-shadow:none}
+pre{white-space:pre-wrap;font-size:12px;color:#cbd5e1;line-height:1.7;background:rgba(3,7,20,.45);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:10px 12px}
+pre:empty{display:none}
+body.locked .tabs,body.locked .gated{display:none!important}
+.wz{display:none}.wz.active{display:block;animation:wzin .25s ease}@keyframes wzin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.wzprog{display:flex;align-items:center;gap:6px;margin:4px 0 16px}
+.wzdot{flex:1;text-align:center;font-size:11px;color:#7c8db3;font-weight:700}
+.wzdot b{display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin:0 auto 5px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);font-size:13px;color:#9fb0d0}
+.wzdot.cur{color:#fff}.wzdot.cur b{background:linear-gradient(135deg,#0ea5e9,#6366f1 60%,#a855f7);color:#fff;border-color:transparent;box-shadow:0 6px 18px rgba(99,102,241,.55)}
+.wzdot.done{color:#6ee7b7}.wzdot.done b{background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border-color:transparent}
+.wzbar{flex:none;width:22px;height:3px;border-radius:99px;background:rgba(255,255,255,.13);margin-bottom:20px}
+.wzbar.done{background:linear-gradient(90deg,#22c55e,#2dd4bf)}
+.wz h3{font-size:18px;margin:0 0 8px}.wz .desc{color:#9fb0d0;font-size:13px;line-height:1.7;margin:0 0 14px}
+.wzmsg{text-align:center;font-size:14px;font-weight:700;margin:12px 0;min-height:20px}
+.backbtn{background:rgba(255,255,255,.08)!important;box-shadow:none!important;margin-top:10px}
+/* v4.4 polish */
+body{padding:14px 14px 28px}
+.header{margin:4px 0 12px}.logo{width:54px;height:54px;border-radius:17px;font-size:26px}
+.header h1{font-size:23px}.tabs{margin-bottom:12px;padding:7px}
+.card{padding:16px;border-radius:20px;margin-bottom:12px}
+.card h2{font-size:15px;margin-bottom:10px}
+.desc2{color:#9fb0d0;font-size:13px;line-height:1.65;margin:0 0 12px}
+.flow{display:flex;flex-direction:column;align-items:stretch;gap:0;margin:6px 0 4px}
+.fstep{display:flex;gap:12px;align-items:center;padding:12px 13px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10)}
+.fstep b{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,#0ea5e9,#6366f1 60%,#a855f7);box-shadow:0 6px 16px rgba(99,102,241,.45)}
+.fstep.ok b{background:linear-gradient(135deg,#22c55e,#16a34a)}
+.fstep .ft{font-weight:800;font-size:15px}.fstep .fd{color:#9fb0d0;font-size:12.5px;margin-top:2px;line-height:1.5}
+.farrow{text-align:center;color:#818cf8;font-size:17px;line-height:1;padding:3px 0}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.fbox{padding:12px;border-radius:16px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09)}
+.fbox .ft{font-weight:800;margin-bottom:4px}.fbox .fd{color:#9fb0d0;font-size:12.5px;line-height:1.6}
+.histbox{max-height:240px;overflow-y:auto;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:6px 12px;background:rgba(3,7,20,.35);scrollbar-width:thin}
+.hrow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13.5px}
+.hrow:last-child{border:0}.htime{color:#8ea0c2;flex:none;font-variant-numeric:tabular-nums}
+.hcount{flex:none;font-size:11.5px;font-weight:800;color:#c7d2fe;background:rgba(99,102,241,.25);border:1px solid rgba(129,140,248,.4);padding:2px 8px;border-radius:999px}
+#shotimg{border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.livebar{display:none;justify-content:space-between;align-items:center;margin-top:10px;padding:8px 12px;border-radius:12px;background:rgba(34,197,94,.12);border:1px solid rgba(52,211,153,.35);font-size:13px;font-weight:700;color:#6ee7b7}
+
+/* v4.5 theme settings: Material3/Miuix, pure black, Monet, blur */
+:root{--accent:#6366f1;--accent2:#0ea5e9;--accent3:#a855f7}
+body.monet .logo,body.monet .tab.active,body.monet button,body.monet .wzdot.cur b,body.monet .fstep b{background:linear-gradient(135deg,var(--accent2),var(--accent) 60%,var(--accent3))}
+body.monet .card:before{background:linear-gradient(180deg,var(--accent2),var(--accent),var(--accent3))}
+body.monet .header h1{background:linear-gradient(90deg,#fff,var(--accent2),var(--accent3));-webkit-background-clip:text;background-clip:text}
+body.pureblack{background:#000!important}
+body.pureblack .tabs{background:rgba(0,0,0,.92)}
+body.pureblack .card{background:#0b0b0d;border-color:rgba(255,255,255,.10);box-shadow:none}
+body.pureblack input,body.pureblack pre,body.pureblack .histbox{background:#050505}
+body.noblur .tabs{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(11,16,38,.97)}
+body.pureblack.noblur .tabs{background:#000}
+body.style-material3 .card{border-radius:28px;background:rgba(255,255,255,.07);box-shadow:none}
+body.style-material3 .card:before{display:none}
+body.style-material3 .tab{border-radius:999px}
+body.style-material3 button{border-radius:999px;box-shadow:none}
+body.style-material3 input{border-radius:16px}
+body.style-material3 .logo{border-radius:50%}
+body.style-miuix .card{border-radius:20px}
+.theme-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:14px}
+.theme-row:last-child{border:0}
+.theme-row select{flex:none;max-width:46%;padding:9px 10px;border-radius:12px;border:1px solid rgba(148,163,255,.28);background:rgba(5,10,28,.72);color:#f1f5ff;font-size:14px;outline:none}
+body.pureblack .theme-row select{background:#111}
+.theme-sw{position:relative;flex:none;width:52px;height:30px;appearance:none;-webkit-appearance:none;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.16);cursor:pointer;transition:.2s;padding:0;box-shadow:none}
+.theme-sw:before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+.theme-sw:checked{background:var(--accent)}
+.theme-sw:checked:before{transform:translateX(22px)}
+.accent-dots{display:flex;gap:9px;align-items:center}
+.accent-dot{width:26px;height:26px;flex:none;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;box-shadow:none}
+.accent-dot.sel{border-color:#fff;transform:scale(1.12)}
+</style></head><body class="locked">
+<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>让 Muse 操作这台手机</p><span class="ver">v4.5</span></div>
+<div class="tabs">
+<div class="tab active" onclick="showTab(0,this)"><i>●</i>状态</div>
+<div class="tab" onclick="showTab(1,this)"><i>⇄</i>连接</div>
+<div class="tab" onclick="showTab(2,this)"><i>◎</i>控制</div>
+<div class="tab" onclick="showTab(3,this)"><i>⚙</i>工具</div>
+<div class="tab" onclick="showTab(4,this)"><i>☰</i>日志</div><div class="tab" onclick="showTab(5,this)"><i>?</i>说明</div>
+</div>
+<div class="page active" id="page0"><div class="card" id="authcard" style="display:none"><h2><span class="ic">🔐</span>服务器认证</h2><div id="authnote" style="color:#fbbf24;font-size:13px;line-height:1.7;margin-bottom:10px"></div><button id="authretry" onclick="checkAuth()" style="display:none;margin-bottom:12px;background:linear-gradient(135deg,#64748b,#475569)">重新读取认证配置</button>
+<div class="wzprog" id="wzprog">
+<div class="wzdot cur" id="dot1"><b>1</b>检测工具</div><div class="wzbar" id="bar1"></div>
+<div class="wzdot" id="dot2"><b>2</b>登录服务器</div><div class="wzbar" id="bar2"></div>
+<div class="wzdot" id="dot3"><b>3</b>一键部署</div><div class="wzbar" id="bar3"></div>
+<div class="wzdot" id="dot4"><b>4</b>获取密钥</div>
+</div>
+
+<div class="wz active" id="wz1">
+<h3>第 1 步：检测登录工具</h3>
+<p class="desc">登录服务器需要登录工具（SSH，就是远程登录服务器的工具，不打包在模块里）。安装模块时已检测本地：有就用本地的，没有可音量键选择下载。这里再检测一次，装了自动下一步，没装点安装。</p>
+<div class="row"><span class="k">登录工具</span><span id="envstat">检测中…</span></div>
+<div class="wzmsg" id="envmsg" style="color:#fbbf24"></div>
+<button id="envnext" onclick="showStep(2)" style="display:none;background:linear-gradient(135deg,#22c55e,#16a34a)">下一步：登录服务器 →</button>
+<button id="envbtn" onclick="installEnv()" style="display:none;background:linear-gradient(135deg,#f59e0b,#d97706)">下载安装 登录工具</button>
+<div id="envprogwrap" style="display:none;margin:10px 0"><div style="height:14px;border-radius:7px;background:rgba(255,255,255,.12);overflow:hidden"><div id="envprogbar" style="height:100%;width:0%;border-radius:7px;background:linear-gradient(90deg,#38bdf8,#a78bfa,#f472b6);transition:width .4s"></div></div><div id="envprogtext" style="margin-top:6px;font-size:13px;color:#cbd5e1">0% (0/11)</div></div>
+<pre id="envlog"></pre>
+</div>
+
+<div class="wz" id="wz2">
+<h3>第 2 步：登录服务器</h3>
+<p class="desc">填你的服务器地址和服务器账号密码（用户名一般是 root，就是服务器管理员账号），点登录验证。密码不对会提示重新登录，登录成功才能下一步。</p>
+<input id="srv" placeholder="服务器 IP / 域名" style="margin:0 0 10px">
+<div class="grid" style="margin-bottom:10px"><label style="color:#94a3b8;font-size:13px">默认端口<input id="sshport" type="number" value="22" placeholder="默认端口 22" style="margin-top:6px"></label><label style="color:#94a3b8;font-size:13px">默认用户名<input id="suser" value="root" placeholder="默认用户名 root" style="margin-top:6px"></label></div>
+<input id="spass" type="password" placeholder="服务器密码">
+<div class="wzmsg" id="loginmsg"></div>
+<div id="loginprogwrap" style="display:none;margin:10px 0"><div style="height:14px;border-radius:7px;background:rgba(255,255,255,.12);overflow:hidden"><div id="loginprogbar" style="height:100%;width:0%;border-radius:7px;background:linear-gradient(90deg,#38bdf8,#a78bfa,#f472b6);transition:width .4s"></div></div><div id="loginprogtext" style="margin-top:6px;font-size:13px;color:#cbd5e1">0% 准备登录</div></div>
+<button id="loginbtn" onclick="sshLogin()">登录验证</button>
+<button id="step2next" onclick="showStep(3)" style="display:none;margin-top:10px;background:linear-gradient(135deg,#22c55e,#16a34a)">下一步：一键部署 →</button>
+<pre id="loginlog"></pre>
+<button class="backbtn" id="back2" onclick="showStep(1)">← 上一步</button>
+</div>
+
+<div class="wz" id="wz3">
+<h3>第 3 步：一键部署到服务器</h3>
+<p class="desc">在服务器上自动安装并启动隧道服务（frps，服务器端隧道程序；没装会自动下载安装）。点部署后会检查是否部署成功，成功才下一步，失败留在本步看日志重试。</p>
+<div class="row"><span class="k">服务器</span><span id="depsrv">—</span></div>
+<div class="grid" style="margin:12px 0"><label style="color:#94a3b8;font-size:13px">默认隧道端口<input id="sport" type="number" value="7000" placeholder="默认隧道端口 7000" style="margin-top:6px"></label></div>
+<div class="wzmsg" id="depmsg"></div>
+<div id="depprogwrap" style="display:none;margin:10px 0"><div style="height:14px;border-radius:7px;background:rgba(255,255,255,.12);overflow:hidden"><div id="depprogbar" style="height:100%;width:0%;border-radius:7px;background:linear-gradient(90deg,#38bdf8,#a78bfa,#f472b6);transition:width .4s"></div></div><div id="depprogtext" style="margin-top:6px;font-size:13px;color:#cbd5e1">0% 准备部署</div></div>
+<button id="deploybtn" onclick="deploy()">一键部署到服务器</button>
+<pre id="deplog"></pre>
+<button class="backbtn" id="back3" onclick="showStep(2)">← 上一步</button>
+</div>
+
+<div class="wz" id="wz4">
+<h3>第 4 步：获取密钥</h3>
+<p class="desc">部署成功，密钥已自动获取并保存到手机，不用手填。</p>
+<div class="row"><span class="k">部署状态</span><span id="depstat">✅ 部署成功</span></div>
+<div class="row"><span class="k">密钥</span><span id="keystat">—</span></div>
+<div class="wzmsg" id="donemsg" style="color:#4ade80">🎉 认证完成，隧道连接中…</div>
+<button onclick="finishAuth()" style="background:linear-gradient(135deg,#22c55e,#16a34a)">完成，进入主界面 →</button><button class="backbtn" onclick="showStep(2)">← 回上一步换服务器（需重新登录）</button>
+</div>
+</div>
+<button class="gated" onclick="refreshCurrent()" style="margin-bottom:14px">刷新当前页</button>
+<div class="card gated" id="genwarn" style="display:none;border-color:rgba(251,191,36,.55)"><h2><span class="ic">⚠️</span>隧道配置生成失败</h2><p id="genwarnmsg" style="color:#fbbf24;font-size:13px;line-height:1.7;margin:0 0 12px"></p><div class="grid"><button onclick="retryGen()">重试生成配置</button><button onclick="gotoChangeServer()" style="background:linear-gradient(135deg,#f59e0b,#d97706)">换服务器重新认证</button></div></div>
+<div class="card gated"><h2><span class="ic">💚</span>运行状态</h2><div id="status">加载中…</div></div>
+<div class="card gated"><h2><span class="ic">🔀</span>端口转发</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">开关开着、手机服务开着、隧道连着，三样都齐才显示「已通」。</p><div id="ports">加载中…</div></div>
+<div class="card gated"><h2><span class="ic">🎛️</span>控制</h2><div class="grid">
+<button onclick="act('restart')">重启隧道</button>
+<button onclick="act('stop')" style="background:linear-gradient(135deg,#ef4444,#dc2626)">停止隧道</button>
+<button onclick="act('wifi')" style="background:linear-gradient(135deg,#f59e0b,#d97706)">仅 WiFi 连接</button>
+<button onclick="act('all')" style="background:linear-gradient(135deg,#64748b,#475569)">所有网络连接</button>
+</div><div id="msg" style="text-align:center;color:#4ade80;font-size:13px;margin-top:10px"></div></div>
+</div><div class="page gated" id="page1"><div class="card" id="portcfgwarn" style="display:none;border-color:rgba(251,191,36,.55)"><h2><span class="ic">⚠️</span>端口配置没加载出来</h2><p id="portcfgwarnmsg" style="color:#fbbf24;font-size:13px;line-height:1.7;margin:0 0 12px"></p><button onclick="loadPortCfg(true)">重新加载端口配置</button></div><div class="card"><h2><span class="ic">🔌</span>谁连着手机</h2><p class="desc2">现在正连着这台手机的，是谁。</p><div id="adbconns">加载中…</div></div>
+<div class="card"><h2><span class="ic">🕘</span>连接历史</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">连上、断开都记在这里，方便你监督。重复的会合并显示。</p><div id="adbhist" class="histbox">加载中…</div></div>
+<div class="card"><h2><span class="ic">✅</span>选择开启的端口</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">勾选要让 Muse 能用的服务，保存后生效。操作手机必需；广告拦截、手机代理、代理控制页按需开；远程桌面、命令行这类高风险的，不用就别开。</p>
+<div id="portswitch"></div><button id="saveswitchbtn" disabled onclick="saveSwitch()">保存开关</button><div id="switchmsg" style="text-align:center;color:#4ade80;font-size:13px;margin-top:10px"></div>
+<div style="border-top:1px solid rgba(255,255,255,.09);margin:16px 0 14px"></div>
+<h2><span class="ic">🔍</span>自动扫描端口</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">扫描手机上正在运行的服务，标注用途和风险。勾选要转发的，保存后生效。未知服务建议不开；标「不支持转发」的勾不了。</p>
+<button id="scanbtn" onclick="scanPorts()">开始扫描</button><div id="scanlist" style="margin-top:10px"></div>
+<button id="scansave" disabled onclick="saveScan()" style="display:none;margin-top:10px;background:linear-gradient(135deg,#22c55e,#16a34a)">保存勾选并转发</button>
+<div id="scanmsg" style="text-align:center;color:#4ade80;font-size:13px;margin-top:10px"></div></div>
+<div class="card"><h2><span class="ic">➕</span>自定义端口</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">把手机某个端口转发到服务器，服务器不用手动配。</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+<input id="plocal" type="number" placeholder="手机端口" style="padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.3);color:#fff">
+<input id="premote" type="number" placeholder="服务器端口" style="padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.3);color:#fff">
+</div><button id="addportbtn" disabled onclick="addPort()">添加转发</button>
+<pre id="portlist"></pre></div>
+</div><div class="page gated" id="page2"><div class="card"><h2><span class="ic">🖥️</span>远程控制</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">点截图查看屏幕，点截图任意位置手机同步点按。</p>
+<div class="grid"><button onclick="shot()">截图</button><button id="livebtn" onclick="liveShot()" style="background:linear-gradient(135deg,#22c55e,#16a34a)">实时画面</button></div><img id="shotimg" style="width:100%;border-radius:12px;margin-top:10px;display:none" onclick="tapShot(event)"><button id="shotclose" onclick="stopLive()" style="display:none;margin-top:10px;background:linear-gradient(135deg,#64748b,#475569)">收回画面</button><div class="livebar" id="livebar"><span>● 实时画面</span><span id="livefps"></span></div><div id="shotmsg" style="text-align:center;color:#f87171;font-size:13px;margin-top:10px"></div>
+<div class="grid" style="margin-top:10px"><button onclick="key('KEYCODE_BACK')">返回</button><button onclick="key('KEYCODE_HOME')">主页</button></div></div>
+<div class="card"><h2><span class="ic">🧰</span>工具</h2><div class="grid">
+<button onclick="tool('wake')" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)">唤醒屏幕</button>
+</div><pre id="toolout"></pre></div>
+</div><div class="page gated" id="page3"><div class="card" id="theme-settings"><h2><span class="ic">🎨</span>主题设置</h2>
+<div class="theme-row"><span>界面风格</span><select id="theme-style" onchange="setTheme('style',this.value)"><option value="material3">Material3</option><option value="miuix">Miuix</option></select></div>
+<div class="theme-row"><span>深色使用纯黑背景</span><input type="checkbox" class="theme-sw" id="theme-black" onchange="setTheme('black',this.checked)"></div>
+<div class="theme-row"><span>使用 Monet 取色</span><input type="checkbox" class="theme-sw" id="theme-monet" onchange="setTheme('monet',this.checked)"></div>
+<div class="theme-row"><span>强调色</span><span class="accent-dots" id="theme-accents"></span></div>
+<div class="theme-row"><span>模糊效果</span><input type="checkbox" class="theme-sw" id="theme-blur" onchange="setTheme('blur',this.checked)"></div>
+<div id="thememsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px">改完立即生效，下次打开自动恢复</div></div>
+<div class="card"><h2><span class="ic">🔑</span>Root 命令通道</h2>
+<p style="color:#94a3b8;font-size:13px;line-height:1.7;margin:0 0 12px">默认关。开了之后，Muse 能以最高权限（root）在手机上执行命令：看模块目录、改 /data 等非系统文件都能做；系统文件（/system、/vendor 等分区）只读，写、删、改会被直接拦截，只能看不能动。关了就只有普通权限。每次执行的命令都会记进日志，方便你监督。</p>
+<label class="row" style="cursor:pointer"><span>允许 Muse 以 root 执行命令</span><input type="checkbox" id="rootck" onchange="toggleRoot(this)" style="width:24px;height:24px;flex:none"></label>
+<div id="rootmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px">读取中…</div></div>
+<div class="card"><h2><span class="ic">🩺</span>一键诊断</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">综合看隧道、内存、电量和温度。哪项读不到会明说「无法判断」，不会假装正常。</p><button id="diagbtn" onclick="diag()">开始诊断</button><pre id="diagout"></pre></div>
+<div class="card"><h2><span class="ic">🔁</span>换服务器</h2>
+<p style="color:#94a3b8;font-size:13px;margin:0 0 12px">换一台服务器用：只清手机里的认证和隧道密钥，端口开关和转发设置保留，清完回四步向导重新认证。旧服务器上的隧道服务不会停，要停用下面「卸载服务器」。</p>
+<button id="changesrvbtn" onclick="changeServer()">换一台服务器</button>
+<div id="changesrvmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px"></div></div>
+<div class="card"><h2><span class="ic">🗑️</span>卸载服务器</h2>
+<p style="color:#94a3b8;font-size:13px;margin:0 0 12px">不用这个模块了：服务器登录你的服务器，停掉隧道服务，删掉它的服务和配置，然后清除手机里的认证信息。服务器上其他东西不动。需要再填一次 服务器密码（手机里不存密码）。</p>
+<input id="unsrv" placeholder="服务器地址（IP 或域名）" style="margin-bottom:10px">
+<div class="grid" style="margin-bottom:10px"><label style="color:#94a3b8;font-size:13px">默认端口<input id="unsshport" type="number" value="22" placeholder="默认端口 22" style="margin-top:6px"></label><label style="color:#94a3b8;font-size:13px">默认用户名<input id="unuser" value="root" placeholder="默认用户名 root" style="margin-top:6px"></label></div>
+<input id="unpass" type="password" placeholder="服务器密码" style="margin-bottom:10px">
+<button id="uninstallbtn" onclick="uninstallServer()" style="background:linear-gradient(135deg,#ef4444,#dc2626)">卸载服务器端并清除认证</button>
+<div id="uninstallmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px"></div>
+<pre id="uninstalllog"></pre></div>
+</div><div class="page gated" id="page4"><div class="card"><h2><span class="ic">📜</span>日志</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">隧道最近 100 行日志（phone-tunnel.log）。</p><div class="grid"><button onclick="loadLog()">刷新日志</button><button onclick="copyLog()" style="background:linear-gradient(135deg,#64748b,#475569)">复制日志</button></div><div id="logmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin:10px 0"></div><pre id="log" style="max-height:55vh;overflow:auto">加载中…</pre></div>
+</div><div class="page gated" id="page5"><div class="card"><h2><span class="ic">📖</span>使用说明</h2>
+<p class="desc2">第一次用，按下面流程走完四步；之后打开直接进主界面。</p>
+<div class="flow">
+<div class="fstep"><b>1</b><div><div class="ft">检测工具</div><div class="fd">本地有直接用 · 没有下载安装</div></div></div><div class="farrow">↓</div>
+<div class="fstep"><b>2</b><div><div class="ft">登录服务器</div><div class="fd">填地址 + 密码 · 默认端口 22 · 默认用户名 root</div></div></div><div class="farrow">↓</div>
+<div class="fstep"><b>3</b><div><div class="ft">一键部署</div><div class="fd">自动装好隧道服务 · 看进度条</div></div></div><div class="farrow">↓</div>
+<div class="fstep"><b>4</b><div><div class="ft">获取密钥</div><div class="fd">自动保存 · 不用手填</div></div></div><div class="farrow">↓</div>
+<div class="fstep ok"><b>✓</b><div><div class="ft">进主界面</div><div class="fd">隧道自动连接 · Muse 能操作手机</div></div></div>
+</div>
+<div class="fgrid">
+<div class="fbox"><div class="ft">● 状态</div><div class="fd">连没连上、哪些服务通<br>重启 / 停止 / 仅 WiFi</div></div>
+<div class="fbox"><div class="ft">⇄ 连接</div><div class="fd">谁连着手机、连接历史<br>勾选要转发的服务</div></div>
+<div class="fbox"><div class="ft">◎ 控制</div><div class="fd">截图、实时画面<br>点画面 = 点手机</div></div>
+<div class="fbox"><div class="ft">⚙ 工具</div><div class="fd">主题、诊断、换服务器、卸载<br>最高权限开关（默认关）</div></div>
+<div class="fbox"><div class="ft">☰ 日志</div><div class="fd">出问题时看这里<br>可刷新、复制</div></div>
+<div class="fbox"><div class="ft">🛡 安全</div><div class="fd">未知服务别开转发<br>不用了在工具页卸载</div></div>
+</div>
+<p class="desc2" style="margin:14px 0 0">连不上时：先看状态页 → 再看日志 → 还不行开飞行模式重连，或把服务器地址加到代理直连。</p>
+</div></div>
+<button class="gated" onclick="refreshCurrent()" style="margin-top:4px">刷新当前页</button>
+<script>
+let AUTHED=false,SSH_OK=false,ENV_OK=false,DEPLOYED=false,BUSY=false,CRED=null,SERVER_INFO='';
+let PORTCFG_LOADED=false,PORTCFG_LOADING=false,PORTCFG_REMOTES={};
+let CUR_TAB=0,SAVE_BUSY=false,SCAN_BUSY=false,ACT_BUSY=false,TOOL_BUSY=false,GEN_WARN=false,PENDING_LOGIN=null;
+function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function isPlaceholder(v){return !v||/^(your[_-]?|placeholder|example|changeme|change[_-]?me|todo|xxx+|test|demo|null|undefined|none)$/i.test(v)||/^<.*>$/.test(v)||/^\$\{.*\}$/.test(v)||v.includes('YOUR_')||/example\.(com|org|net)/i.test(v);}
+function parseConf(c){
+ if(!c||c==='__TIMEOUT__'||c.startsWith('__ERR__'))return null;
+ const m={};
+ for(const raw of String(c).split('\n')){
+  const line=raw.trim();
+  if(!line||line.startsWith('#')||line.startsWith(';'))continue;
+  const i=line.indexOf('=');if(i<1)continue;
+  const k=line.slice(0,i).trim();let v=line.slice(i+1).trim();
+  if((v.startsWith('"')&&v.endsWith('"'))||(v.startsWith("'")&&v.endsWith("'")))v=v.slice(1,-1).trim();
+  // 与 gen.sh/service.sh 一致：同名键只认第一行，后面重复行不算数
+  if((k==='server'||k==='port'||k==='token')&&!(k in m))m[k]=v;
+ }
+ if(!m.server||!m.port||!m.token)return null;
+ if(/\s/.test(m.server)||/\s/.test(m.token))return null;
+ if(isPlaceholder(m.server)||isPlaceholder(m.token))return null;
+ if(m.server==='0.0.0.0'||/^127\./.test(m.server)||/^localhost$/i.test(m.server))return null;
+ if(!validHost(m.server))return null;
+ // 密钥是部署时自动生成的长随机串；太短/带引号反斜杠的多半是占位或写坏了
+ if(m.token.length<8||/["'\\]/.test(m.token))return null;
+ if(!/^\d+$/.test(m.port))return null;
+ const port=+m.port;if(port<1||port>65535)return null;
+ return {server:m.server,port:String(port),token:m.token};
+}
+function partialServer(c){
+ if(!c||execBad(c))return '';
+ const m=String(c).match(/^\s*server\s*=\s*"?([^"\s]+)"?\s*$/m);
+ return (m&&validHost(m[1])&&!isPlaceholder(m[1]))?m[1]:'';
+}
+async function fetchServerInfo(host){const r=(await exec("sh /data/adb/modules/muse-phone/serverinfo.sh '"+(host?b64(host):'')+"'")).trim();if(r&&!execBad(r)){SERVER_INFO=r;const st=document.getElementById('srvinfo2');if(st)st.textContent=r;}return SERVER_INFO;}
+function clearPass(){const el=document.getElementById('spass');if(el)el.value='';if(CRED)CRED.pass='';}
+function unlock(){AUTHED=true;fillUninstall();document.body.classList.remove('locked');document.getElementById('authcard').style.display='none';clearPass();if(!PORTCFG_LOADED)loadPortCfg();}
+let WZ=1,ENV_TIMER=null;
+function showStep(n){
+ if(BUSY)return;
+ if(ENV_TIMER){clearTimeout(ENV_TIMER);ENV_TIMER=null;}
+ if(!Number.isInteger(n)||n<1||n>4)return;
+ if(n>=2&&!ENV_OK&&!SSH_OK&&!DEPLOYED&&!AUTHED)return;
+ if(n===3&&!SSH_OK&&!DEPLOYED&&!AUTHED)return;
+ if(n===4&&!DEPLOYED&&!AUTHED)return;
+ WZ=n;for(let i=1;i<=4;i++){document.getElementById('wz'+i).classList.toggle('active',i===n);
+ const d=document.getElementById('dot'+i);d.classList.toggle('cur',i===n);d.classList.toggle('done',i<n);
+ d.querySelector('b').textContent=i<n?'✓':i;
+ if(i<4)document.getElementById('bar'+i).classList.toggle('done',i<n);}
+ window.scrollTo(0,0);}
+async function finishAuth(){
+ if(BUSY)return;
+ if(AUTHED){unlock();loadAll();return;}
+ if(WZ!==4||!DEPLOYED)return;
+ const conf=parseConf(await exec('cat /data/adb/muse-server.conf 2>/dev/null'));
+ if(!conf){const m=document.getElementById('donemsg');m.style.color='#f87171';m.textContent='❌ 没读到有效的服务器配置（server/port/token），请回上一步重新部署';DEPLOYED=false;showStep(3);return;}
+ clearPass();unlock();fetchServerInfo(conf.server);loadAll();}
+function b64(x){return btoa(unescape(encodeURIComponent(x)));}
+function validHost(v){v=String(v||'').trim();if(!v||v.length>253)return false;if(!/^[A-Za-z0-9.:-]+$/.test(v))return false;if(v.startsWith('.')||v.endsWith('.')||v.includes('..'))return false;
+ if(v.includes(':'))return /^[0-9A-Fa-f:.]+$/.test(v)&&!v.includes(':::')&&!/^:[^:]/.test(v)&&!/[^:]:$/.test(v);
+ if(/[^0-9.]/.test(v))return !v.startsWith('-')&&!v.endsWith('-')&&!v.includes('.-')&&!v.includes('-.');
+ const parts=v.split('.');return parts.length===4&&parts.every(x=>/^\d{1,3}$/.test(x)&&+x<=255);}
+function validUser(v){return /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/.test(String(v||''));}
+function execBad(r){return typeof r!=='string'||r==='__TIMEOUT__'||r.startsWith('__ERR__');}
+function errSnippet(x){
+ const t=String((x&&x.err)||'').trim().split('\n').filter(Boolean).slice(-2).join(' ');
+ return t?('（'+t.slice(0,160)+'）'):'';
+}
+// 带退出码执行：命令真成功（rc=0）才算成功，超时/通道错误/非零都算失败，不报假成功；stderr 保留在 err 里给报错用
+async function execOk(cmd,ms){const r=await execFull(cmd+'; echo __MUSE_RC__$?',ms);
+ if(r.timeout||r.chanErr)return{ok:false,out:'',err:r.err||r.chanErr||'执行通道超时'};
+ const m=r.out.match(/\n?__MUSE_RC__(\d+)\s*$/);if(!m)return{ok:false,out:r.out,err:r.err||'没拿到退出码'};
+ return{ok:m[1]==='0',out:r.out.slice(0,m.index),rc:+m[1],err:r.err};}
+// 回读校验不能拿 cat 原文和预期严格相等：WebUI 执行通道会吞掉输出末尾的换行
+// （保存内容以 \n 结尾，cat 回来就少一个 \n），永远判不一致、误报保存失败并回滚。
+// 改成设备端 base64 编码后比对，逐字节一致才算成功；通道抖动时重试几次再判失败。
+async function verifyFile(path,expected){
+ const want=b64(expected);
+ for(let i=0;i<3;i++){
+  const r=await exec("base64 "+path+" 2>/dev/null | tr -d '\\n'",8000);
+  if(!execBad(r)&&r.trim()===want)return true;
+  if(i<2)await new Promise(res=>setTimeout(res,300));
+ }
+ return false;
+}
+// 后台任务状态文件年龄（秒）；读不到返回 -1。用来判断 RUNNING 是真在跑还是上次残留
+async function runningAge(path){const r=await exec('date -r '+path+' +%s 2>/dev/null || stat -c %Y '+path+' 2>/dev/null; date +%s',5000);
+ if(execBad(r))return -1;const nums=r.trim().split('\n').map(x=>parseInt(x)).filter(x=>Number.isFinite(x));
+ return nums.length>=2?Math.max(0,nums[nums.length-1]-nums[0]):-1;}
+
+// 后台任务是否还在真跑：status=RUNNING 且文件年龄没超过该任务最长耗时才算在跑。
+// UI 超时后再次点击也必须先过这一关，不许绕过 RUNNING 直接删状态重启一个，
+// 否则两个后台任务互相覆盖 status/log。年龄读不到按「还在跑」处理（宁等不撞）。
+async function existingRunning(statusPath,maxAgeSec){
+ const st=(await exec('cat '+statusPath+' 2>/dev/null',5000)).trim();
+ if(st!=='RUNNING')return{running:false,status:st};
+ const age=await runningAge(statusPath);
+ if(age>=0&&age>=maxAgeSec)return{running:false,status:st,stale:true,age:age};
+ return{running:true,status:st,age:age};
+}
+async function readFileState(path){
+ // 同 verifyFile：走 base64 拿原文，避免通道吞末尾换行导致回滚内容和原文件差一截
+ const r=await execFull("if [ -e "+path+" ]; then echo __EXISTS__; base64 "+path+" | tr -d '\\n'; echo; else echo __MISSING__; fi",8000);
+ if(r.timeout||r.chanErr)return null;
+ if(r.out.startsWith('__MISSING__'))return{exists:false,content:''};
+ if(r.out.startsWith('__EXISTS__')){
+  const enc=r.out.slice(10).trim();
+  if(!enc)return{exists:true,content:''};
+  try{return{exists:true,content:decodeURIComponent(escape(atob(enc)))};}catch(e){return null;}
+ }
+ return null;
+}
+async function writeFileAtomic(path,content){
+ const tmp=path+'.tmp.'+Date.now()+Math.floor(Math.random()*9999);
+ const w=await execOk("printf '%s' '"+b64(content)+"' | base64 -d > "+tmp+" && mv "+tmp+" "+path);
+ if(!w.ok)await exec('rm -f '+tmp,5000);
+ return w;
+}
+// 原子保存：先读旧内容 -> 写临时文件 -> mv 替换 -> gen 生成隧道配置 -> 回读校验。
+// 任一步失败就把旧内容原子恢复回去并重新 gen，绝不出现「界面说失败、配置其实已改」
+// 或「界面说成功、gen 其实把转发丢了」。成功后才 pkill 让隧道按新配置重连。
+function parseStatusKV(text){
+ if(execBad(text))return null;
+ const m={};
+ for(const line of String(text).split('\n')){
+  const i=line.indexOf('=');if(i<1)continue;
+  const k=line.slice(0,i).trim();if(!(k in m))m[k]=line.slice(i+1).trim();
+ }
+ return m;
+}
+function genConflictList(kv){
+ if(!kv)return[];
+ return Object.keys(kv).filter(k=>/^conflict\d+$/.test(k))
+  .sort((a,b)=>(+a.slice(8))-(+b.slice(8))).map(k=>kv[k]).filter(Boolean);
+}
+async function readGenStatus(){
+ const kv=parseStatusKV(await exec('cat /data/adb/muse-gen.status 2>/dev/null',5000));
+ if(!kv)return null;
+ const conflicts=genConflictList(kv);
+ return{result:kv.result||'',detail:kv.detail||'',conflictCount:parseInt(kv.conflict_count)||conflicts.length,conflicts:conflicts};
+}
+function genConflictText(gen){
+ const list=(gen&&gen.conflicts)||[];
+ if(list.length)return list.join('；');
+ return (gen&&gen.detail)||'有端口冲突/非法项未转发';
+}
+// gen 退出码 2 = 配置已生成、冲突项未转发，不是保存失败：不回滚、照常重启隧道，
+// 只把冲突明细报给用户。1/3/超时才是真失败。
+async function runGen(restart){
+ const gen=await execOk('sh /data/adb/modules/muse-phone/gen.sh');
+ if(gen.rc===2){
+  const st=await readGenStatus();
+  const out={ok:true,rc:2,conflict:true,conflicts:st?st.conflicts:[],detail:st?st.detail:'',err:gen.err,out:gen.out};
+  out.conflictText=genConflictText(out);
+  if(restart){const pk=await execOk('{ pkill frpc; true; }');if(!pk.ok)return{ok:false,rc:2,conflict:true,conflictText:out.conflictText,err:pk.err||'隧道重启命令失败'};}
+  return out;
+ }
+ if(!gen.ok)return{ok:false,rc:gen.rc,conflict:false,err:gen.err,out:gen.out};
+ if(restart){const pk=await execOk('{ pkill frpc; true; }');if(!pk.ok)return{ok:false,err:pk.err||'隧道重启命令失败'};}
+ return{ok:true,rc:0,conflict:false};
+}
+function genConflictSuffix(r){
+ return r&&r.genConflict?('。⚠️ 但有端口冲突未转发（其余已生效）：'+r.genConflictText):'';
+}
+async function saveConfAtomic(path,expected){
+ const prev=await readFileState(path);
+ if(!prev)return{ok:false,stage:'read',err:'读取现有配置失败'};
+ const w=await writeFileAtomic(path,expected);
+ let fail=null,gen=null;
+ if(!w.ok)fail={stage:'write',err:w.err};
+ else{
+  gen=await runGen(false);
+  if(!gen.ok)fail={stage:'gen',err:gen.err||gen.out};
+  else if(!(await verifyFile(path,expected)))fail={stage:'verify',err:'回读内容与保存的不一致'};
+ }
+ if(fail){
+  let rolled=false;
+  if(prev.exists){const rb=await writeFileAtomic(path,prev.content);rolled=rb.ok;}
+  else{const rb=await execOk('rm -f '+path);rolled=rb.ok;}
+  if(rolled)await runGen(false);
+  return{ok:false,stage:fail.stage,err:fail.err,rolledBack:rolled};
+ }
+ const pk=await execOk('{ pkill frpc; true; }');
+ if(!pk.ok)return{ok:false,stage:'restart',err:pk.err||'隧道重启命令失败',rolledBack:false,saved:true};
+ return{ok:true,genConflict:!!(gen&&gen.conflict),genConflictText:gen&&gen.conflict?gen.conflictText:''};
+}
+// 密码不进进程参数：写进 600 权限临时文件，login.sh/deploy.sh 读完立即删
+async function writePassFile(pass){
+ const tmp='/data/adb/.muse-ssh-pass.tmp.'+Date.now()+Math.floor(Math.random()*9999);
+ const w=await execOk("umask 077; printf '%s' 'b64:"+b64(pass)+"' > "+tmp+" && chmod 600 "+tmp+" && mv "+tmp+" /data/adb/.muse-ssh-pass");
+ if(!w.ok)await exec('rm -f '+tmp,5000);
+ return w;
+}
+function saveFailText(r){
+ const stage=r.stage==='read'?'读取现有配置失败，没保存':r.stage==='gen'?'隧道配置生成失败':r.stage==='restart'?'配置已保存，但隧道重启命令失败，点「重启隧道」生效':'保存失败';
+ const back=(r.stage==='read'||r.stage==='restart')?'':(r.rolledBack?'，已恢复原配置':'，⚠️ 原配置恢复也失败，请看日志/重新保存');
+ return '❌ '+stage+back+'，请重试'+errSnippet(r);
+}
+function addrLabel(addr){
+ const a=String(addr||'');
+ if(a==='*'||a==='0.0.0.0'||a==='[::]'||a==='::')return '全网可达（'+a+'）';
+ if(a==='127.0.0.1'||a==='[::1]'||a==='::1')return '仅本机（'+a+'，隧道可转发）';
+ return '指定网卡（'+a+'，隧道转发到 127.0.0.1 可能连不上）';
+}
+function addrLoopbackOk(addr){
+ const a=String(addr||'');
+ return a==='*'||a==='0.0.0.0'||a==='[::]'||a==='::'||a==='127.0.0.1'||a==='[::1]'||a==='::1';
+}
+const STATE_LABEL={connected:'隧道已连接',connecting:'隧道连接中…',stopped:'隧道已停止',waiting_wifi:'等 WiFi 连接',unauthenticated:'未认证',unknown:'隧道状态读不到，点刷新重试'};
+function stateLabel(st){return STATE_LABEL[st]||st;}
+// 真状态只认 service.sh 原子写的 muse-tunnel.status 的 state
+// （stopped|waiting_wifi|unauthenticated|connecting|connected），不再靠进程/连接表猜；
+// muse-adb.status 报防火墙 blocked 原因，muse-gen.status 报冲突明细。
+async function tunnelStateDetail(){
+ const tunR=await exec('cat /data/adb/muse-tunnel.status 2>/dev/null',5000);
+ const adbR=await exec('cat /data/adb/muse-adb.status 2>/dev/null',5000);
+ const genSt=await readGenStatus();
+ const adb=parseStatusKV(adbR);
+ const adbBlocked=!!adb&&(adb.adb==='blocked'||adb.firewall==='fail');
+ const adbDetail=adbBlocked?(adb.detail||'防火墙没装好，ADB 已保持关闭'):'';
+ const genConflict=!!genSt&&(genSt.result==='conflict'||genSt.conflictCount>0);
+ const extra={adbBlocked:adbBlocked,adbDetail:adbDetail,genConflict:genConflict,
+  genConflictText:genConflict?genConflictText(genSt):'',genDetail:genSt?genSt.detail:''};
+ if(execBad(tunR))return Object.assign({state:'unknown',detail:'隧道状态文件读不到（执行通道没响应）'},extra);
+ const kv=parseStatusKV(tunR);
+ const state=kv?kv.state:'';
+ if(!['stopped','waiting_wifi','unauthenticated','connecting','connected'].includes(state))
+  return Object.assign({state:'unknown',detail:'隧道状态文件还没生成或内容不认识（服务可能刚启动），点刷新重试'},extra);
+ return Object.assign({state:state,detail:(kv.detail||kv.label||stateLabel(state)),
+  wifiOnly:kv.net_mode==='wifi',netMode:kv.net_mode||'',wifi:kv.wifi||''},extra);
+}
+async function tunnelState(){return (await tunnelStateDetail()).state;}
+function showGenWarn(text){
+ GEN_WARN=true;
+ const card=document.getElementById('genwarn'),msg=document.getElementById('genwarnmsg');
+ if(card)card.style.display='block';
+ if(msg)msg.textContent=text;
+}
+function hideGenWarn(){GEN_WARN=false;const c=document.getElementById('genwarn');if(c)c.style.display='none';}
+async function retryGen(){
+ const r=await runGen(true);
+ if(r.ok&&r.conflict){showGenWarn('⚠️ 隧道配置已生成、隧道重启中，但有端口冲突未转发（其余照常连接）：'+r.conflictText+'。改掉冲突端口后重新保存即可。');const m=document.getElementById('msg');if(m){m.style.color='#fbbf24';m.textContent='⚠️ 配置已生成，但有冲突项未转发，明细见上方';}}
+ else if(r.ok){hideGenWarn();const m=document.getElementById('msg');if(m){m.style.color='#4ade80';m.textContent='✅ 隧道配置已生成，隧道重启中';}}
+ else showGenWarn('隧道配置还是生成/重启失败'+errSnippet(r)+'。可以重试，或换服务器重新走四步向导。');
+ setTimeout(load,1500);
+}
+function gotoChangeServer(){showTabByIndex(3);setTimeout(()=>{const b=document.getElementById('changesrvbtn');if(b)b.scrollIntoView({behavior:'smooth',block:'center'});},100);}
+async function checkAuth(){
+ const note=document.getElementById('authnote'),retry=document.getElementById('authretry');
+ for(let attempt=0;attempt<3;attempt++){
+  const c=await exec('cat /data/adb/muse-server.conf 2>/dev/null',5000);
+  if(c==='__TIMEOUT__'||c.startsWith('__ERR__')){await new Promise(r=>setTimeout(r,600));continue;}
+  const conf=parseConf(c);
+  if(conf){
+   unlock();fetchServerInfo(conf.server);
+   // 配置完整不等于隧道配置生成成功：gen 失败要明说并给重试/换服务器入口，不假装一切正常
+   const gen=await runGen(false);
+   if(!gen.ok)showGenWarn('服务器配置在，但隧道配置（frpc.toml）生成失败'+errSnippet(gen)+'，隧道连不上。可以点「重试生成配置」，或「换服务器重新认证」重走四步向导。');
+   else if(gen.conflict)showGenWarn('⚠️ 隧道配置已生成，但有端口冲突未转发（其余照常连接）：'+gen.conflictText+'。改掉冲突端口后重新保存即可。');
+   else hideGenWarn();
+   loadAll();
+  }else{
+   AUTHED=false;document.body.classList.add('locked');document.getElementById('authcard').style.display='block';
+   if(retry)retry.style.display='none';
+   if(c.trim()){
+    if(note)note.textContent='⚠️ 检测到旧的服务器配置，但不完整或是占位值（server/端口/密钥缺一不可），不能直接解锁。重新走四步向导认证会覆盖它；想换服务器也在这里重新填。';
+    const old=partialServer(c),srvEl=document.getElementById('srv');
+    if(old&&srvEl&&!srvEl.value)srvEl.value=old;
+   }else if(note)note.textContent='首次使用：走完四步认证（检测工具→登录服务器→一键部署→自动获取密钥）才能进主界面。';
+   checkEnv();
+  }
+  return;
+ }
+ document.body.classList.add('locked');document.getElementById('authcard').style.display='block';
+ if(note)note.textContent='⚠️ 认证配置读不到（执行通道没响应），这不等于未认证。先点下面「重新读取认证配置」，还不行就退出模块重新打开，别急着重新部署。';
+ if(retry)retry.style.display='block';
+ checkEnv();}
+async function checkEnv(){document.getElementById('envstat').textContent='检测中…';const r=(await exec('sh /data/adb/modules/muse-phone/env.sh check',8000)).trim();
+ const st=document.getElementById('envstat'),btn=document.getElementById('envbtn'),msg=document.getElementById('envmsg'),next=document.getElementById('envnext');
+ let ok=false;next.style.display='none';
+ if(r.startsWith('INSTALLED_TERMUX')){st.textContent='✅ 已安装（Termux）';ok=true;}
+ else if(r.startsWith('INSTALLED_SYSTEM')){st.textContent='✅ 已安装（系统）';ok=true;}
+ else if(r.startsWith('INSTALLED')){st.textContent='✅ 已安装';ok=true;}
+ else if(r.startsWith('MISSING_SSHPASS')){st.textContent='有登录工具，缺密码助手';msg.style.color='#fbbf24';msg.textContent='还缺 sshpass（自动填服务器密码的小工具），点下面按钮补齐';btn.style.display='block';}
+ else if(r==='__TIMEOUT__'||r.startsWith('__ERR__')){st.textContent='⚠️ 检测超时';msg.style.color='#fbbf24';msg.textContent='检测没响应（WebUI 执行通道卡住），点下面按钮重试；还不行就退出模块重新打开';btn.textContent='重新检测';btn.onclick=()=>{btn.textContent='下载安装 登录工具';btn.onclick=installEnv;checkEnv();};btn.style.display='block';}
+ else{st.textContent='❌ 未安装';msg.style.color='#fbbf24';msg.textContent='没检测到 登录工具，点下面按钮安装';btn.style.display='block';}
+ ENV_OK=ok;
+ if(ok){btn.style.display='none';next.style.display='block';msg.style.color='#4ade80';msg.textContent='工具已就绪，点下一步（或自动进入）…';
+  if(ENV_TIMER)clearTimeout(ENV_TIMER);
+  ENV_TIMER=setTimeout(()=>{ENV_TIMER=null;if(WZ===1&&!AUTHED&&!BUSY)showStep(2);},800);}
+ return ok;}
+function setBusy(on,ids){BUSY=on;ids.forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=on;});}
+async function installEnv(){
+ if(BUSY)return;
+ const btn=document.getElementById('envbtn'),msg=document.getElementById('envmsg'),next=document.getElementById('envnext');
+ btn.textContent='下载安装 登录工具';btn.onclick=installEnv;next.style.display='none';
+ setBusy(true,['envbtn','envnext']);
+ document.getElementById('envstat').textContent='下载安装中…';msg.style.color='#9fb0d0';msg.textContent='正在下载安装，装完自动下一步…';
+ const wrap=document.getElementById('envprogwrap'),bar=document.getElementById('envprogbar'),txt=document.getElementById('envprogtext');
+ wrap.style.display='block';bar.style.width='0%';txt.textContent='准备下载';
+ document.getElementById('envlog').textContent='';
+ const t0=Date.now();
+ try{
+  // 上一次安装还在后台跑（包括上次界面超时后）就等它结果，不删状态、不重复启动第二个
+  const prev=await existingRunning('/data/adb/muse-env.status',300);
+  if(prev.running){msg.textContent='上一次安装还在后台跑，等它结果（不重复启动）…';}
+  else{
+   const started=await exec("rm -f /data/adb/muse-env.status /data/adb/muse-env.log; [ -f /data/adb/modules/muse-phone/env.sh ] || { echo START_FAIL; exit 0; }; nohup sh /data/adb/modules/muse-phone/env.sh >/dev/null 2>&1 & pid=$!; sleep 1; if kill -0 $pid 2>/dev/null || [ -f /data/adb/muse-env.status ]; then echo started; else echo START_FAIL; fi",8000);
+   if(!started.includes('started')){
+    txt.textContent='❌ 安装程序没启动起来';
+    msg.style.color='#f87171';msg.textContent='❌ 启动失败（执行通道没响应或脚本不存在），请重试；还不行就退出模块重新打开';
+    document.getElementById('envstat').textContent='⚠️ 启动失败';
+    return;
+   }
+  }
+  let done=false,failed=false;
+  for(let n=0;n<180&&!done;n++){await new Promise(r=>setTimeout(r,1000));
+   const elapsed=Math.round((Date.now()-t0)/1000);
+   const log=await exec('tail -20 /data/adb/muse-env.log 2>/dev/null; echo ---STATUS---; cat /data/adb/muse-env.status 2>/dev/null',8000);
+   if(execBad(log)){txt.textContent='读取安装进度失败…已等待 '+elapsed+' 秒';continue;}
+   const lines=log.split('\n');const prog=[...lines].reverse().find(l=>l.startsWith('PROGRESS '));
+   if(prog){const m=prog.match(/PROGRESS (\d+)\/(\d+) (\d+)% \[[^\]]*\] (.*)/);if(m){bar.style.width=m[3]+'%';txt.textContent='第 '+m[1]+'/'+m[2]+' 步 · '+m[4]+' · 已等待 '+elapsed+' 秒';}}
+   else txt.textContent='安装中…已等待 '+elapsed+' 秒（界面最多等 180 秒，后台超时后也不会重复启动）';
+   const st=(log.split('---STATUS---')[1]||'').trim();
+   if(st==='DONE'){bar.style.width='100%';txt.textContent='安装完成（用时 '+elapsed+' 秒）';done=true;}
+   else if(st.startsWith('FAIL')){txt.textContent='❌ '+st;done=true;failed=true;}}
+  if(!done){txt.textContent='❌ 界面等待超时（180 秒）';msg.style.color='#f87171';msg.textContent='❌ 等了 3 分钟还没装完，后台可能还在装。别重复点安装，过一会儿再点会接着等上一次结果；也可以看下面日志';}
+  const lg=await exec('tail -12 /data/adb/muse-env.log 2>/dev/null');
+  document.getElementById('envlog').textContent=execBad(lg)?'':lg;
+ }finally{setBusy(false,['envbtn','envnext']);}
+ checkEnv();}
+function loginFailText(r,log){
+ const lg=String(log||'');
+ if(r==='LOGIN_HOSTKEY')return '❌ 服务器身份指纹变了（重装过系统，或连接被中间人拦截）。确认是自己重装的，再按下面日志处理后重试';
+ if(r==='LOGIN_NO_PASSAUTH')return '❌ 服务器禁用了密码登录（只认密钥），填对密码也进不去。需在服务器打开密码登录（sshd_config 的 PasswordAuthentication）后再试';
+ if(r==='LOGIN_BADPASS')return '❌ 账号或密码不对，或服务器不允许密码登录。请核对用户名/密码后重新登录';
+ if(r==='LOGIN_TIMEOUT')return '❌ 登录超时（脚本 25 秒）：连接没走通，多半是代理拦截或网络丢包（不是密码问题）。把服务器 IP 加直连，或开飞行模式重连换出口后重试';
+ if(r==='LOGIN_START_FAIL')return '❌ 登录程序没启动起来（执行通道没响应或脚本不存在），请重试；还不行就退出模块重新打开';
+ if(r==='LOGIN_UI_TIMEOUT')return '❌ 界面等了 35 秒没等到结果，密码对错还没确认。先别改密码，过一会儿再点一次会接着等上一次结果（不会重复启动）';
+ if(/could not resolve|name or service not known|temporary failure in name resolution/i.test(lg))return '❌ 域名解析失败：服务器域名查不到 IP。检查域名拼写和手机网络/DNS（域名翻译服务）后重试';
+ if(/connection refused/i.test(lg))return '❌ 服务器拒绝连接：多半是登录端口填错，或服务器 SSH 服务没开。核对端口（默认 22）后重试';
+ if(/no route to host|network is unreachable/i.test(lg))return '❌ 网络不通：手机到服务器没有路。检查手机网络、代理直连设置后重试';
+ if(/host key|remote host identification has changed/i.test(lg))return '❌ 服务器身份密钥变了（换过系统/重装过会这样），已拦下防冒充。确认服务器没问题后再重试';
+ if(/kex_exchange|connection closed|connection reset/i.test(lg))return '❌ 连接被中间环节关闭/丢包，没真正到服务器（不是密码问题）。把服务器 IP 加直连，或开飞行模式重连换出口后重试';
+ if(r==='LOGIN_CONN')return '❌ 连接没走通，没真正到服务器（不是密码问题）。把服务器 IP 加直连，或开飞行模式重连换出口后重试';
+ if(/环境损坏|环境未安装|无法运行/.test(lg))return '❌ 登录工具（SSH）没装好或损坏，不是密码问题。回第 1 步重新下载安装后再登录';
+ if(/不合法|已拒绝/.test(lg))return '❌ 填的内容不合法（地址/用户名/端口），看下面日志改好再登录';
+ return '❌ 登录失败，看下面日志';
+}
+async function sshLogin(){
+ if(BUSY)return;
+ const srv=document.getElementById('srv').value.trim(),port=document.getElementById('sshport').value.trim()||'22',user=document.getElementById('suser').value.trim()||'root',pass=document.getElementById('spass').value;
+ const msg=document.getElementById('loginmsg');
+ if(!srv||!pass){msg.style.color='#fbbf24';msg.textContent='服务器地址和服务器密码都要填';return;}
+ if(!validHost(srv)){msg.style.color='#fbbf24';msg.textContent='服务器地址不合法：只填 IP 或域名，不能有空格和特殊符号';return;}
+ if(!validUser(user)){msg.style.color='#fbbf24';msg.textContent='用户名不合法：只认字母数字和 _ . -，不能以 - 开头';return;}
+ if(!/^\d+$/.test(port)||+port<1||+port>65535){msg.style.color='#fbbf24';msg.textContent='登录端口填 1-65535';return;}
+ const btn=document.getElementById('loginbtn');
+ setBusy(true,['srv','sshport','suser','spass','loginbtn','back2','step2next']);
+ btn.textContent='登录验证中…';
+ msg.style.color='#9fb0d0';msg.textContent='正在连接服务器验证密码…';
+ document.getElementById('loginlog').textContent='';
+ const wrap=document.getElementById('loginprogwrap'),bar=document.getElementById('loginprogbar'),txt=document.getElementById('loginprogtext');
+ wrap.style.display='block';bar.style.width='0%';txt.textContent='准备登录';
+ const t0=Date.now();let r='',fromExisting=false;
+ try{
+  // 上一次登录还在后台跑就等它结果，不重复启动两个登录互相覆盖状态；
+  // 界面超时后再次点击也一样，先查 RUNNING，不绕过。
+  const prev=await existingRunning('/data/adb/muse-login.status',60);
+  if(prev.running){fromExisting=true;msg.textContent='上一次登录还在后台验证，等它结果（不重复启动）…';}
+  else{
+   PENDING_LOGIN={srv,port,user,pass};
+   const pw=await writePassFile(pass);
+   const started=pw.ok?await exec("rm -f /data/adb/muse-login.status /data/adb/muse-login.log; [ -f /data/adb/modules/muse-phone/login.sh ] || { echo START_FAIL; exit 0; }; nohup sh /data/adb/modules/muse-phone/login.sh '"+b64(srv)+"' '"+b64(port)+"' '"+b64(user)+"' '' >/dev/null 2>&1 & pid=$!; sleep 1; if kill -0 $pid 2>/dev/null || [ -f /data/adb/muse-login.status ]; then echo started; else echo START_FAIL; fi",8000):'';
+   if(!started.includes('started'))r='LOGIN_START_FAIL';
+  }
+  if(!r){
+   for(let n=0;n<35;n++){
+    await new Promise(res=>setTimeout(res,1000));
+    const elapsed=Math.round((Date.now()-t0)/1000);
+    // 进度条只是等待计时，不是完成百分比；文案只报真实已等待秒数
+    bar.style.width=Math.min(95,Math.round(elapsed/35*100))+'%';
+    txt.textContent='连接验证中…已等待 '+elapsed+' 秒（登录脚本最长约 25 秒，界面最多等 35 秒）'+(elapsed>=12?'，还没回应，多半是代理拦截或网络丢包':'');
+    const out=await exec('cat /data/adb/muse-login.status 2>/dev/null; echo ---LOG---; tail -5 /data/adb/muse-login.log 2>/dev/null',5000);
+    if(execBad(out))continue;
+    const st=(out.split('---LOG---')[0]||'').trim();
+    if(st&&st!=='RUNNING'){r=st;break;}
+    if(out.includes('登录成功')){r='LOGIN_OK';break;}
+   }
+   if(!r)r='LOGIN_UI_TIMEOUT';
+  }
+ }finally{setBusy(false,['srv','sshport','suser','spass','loginbtn','back2','step2next']);btn.textContent='登录验证';}
+ const usedSec=Math.max(1,Math.round((Date.now()-t0)/1000));
+ if(r==='LOGIN_OK'){
+  // 等的是上一次登录时，结果只证明上一次填的账号密码对；本次输入若改过不能冒认
+  if(fromExisting&&!(PENDING_LOGIN&&PENDING_LOGIN.srv===srv&&PENDING_LOGIN.port===port&&PENDING_LOGIN.user===user&&PENDING_LOGIN.pass===pass)){
+   SSH_OK=false;bar.style.width='100%';txt.textContent='上一次登录成功（本次等待 '+usedSec+' 秒）';
+   msg.style.color='#fbbf24';msg.textContent='⚠️ 上一次登录是成功的，但和本次填写是否一致无法确认。请再点一次「登录验证」确认当前填写';
+   document.getElementById('step2next').style.display='none';return;
+  }
+  SSH_OK=true;CRED={srv,port,user,pass};PENDING_LOGIN=null;
+  bar.style.width='100%';txt.textContent='登录成功（用时 '+usedSec+' 秒）';
+  msg.style.color='#4ade80';msg.textContent='✅ 登录成功，密码正确';
+  document.getElementById('loginlog').textContent='';
+  document.getElementById('depsrv').textContent=srv;
+  document.getElementById('step2next').style.display='block';
+  fetchServerInfo(srv);
+ }else{SSH_OK=false;CRED=null;if(r!=='LOGIN_UI_TIMEOUT')PENDING_LOGIN=null;bar.style.width='100%';txt.textContent='登录未成功（用时 '+usedSec+' 秒）';
+  const lg=await exec('tail -10 /data/adb/muse-login.log 2>/dev/null');
+  const logTxt=execBad(lg)?'':lg;
+  msg.style.color='#f87171';msg.textContent=loginFailText(r,logTxt);
+  document.getElementById('step2next').style.display='none';
+  document.getElementById('loginlog').textContent=logTxt;}}
+async function deploy(){
+ if(BUSY)return;
+ const msg=document.getElementById('depmsg');
+ if(!SSH_OK||!CRED||!CRED.pass){msg.style.color='#f87171';msg.textContent='还没登录（或密码已清除），先回上一步重新登录';showStep(2);return;}
+ const tport=document.getElementById('sport').value.trim()||'7000';
+ if(!/^\d+$/.test(tport)||+tport<1||+tport>65535){msg.style.color='#fbbf24';msg.textContent='隧道端口填 1-65535';return;}
+ const cred={srv:CRED.srv,port:CRED.port,user:CRED.user,pass:CRED.pass};
+ const btn=document.getElementById('deploybtn');
+ setBusy(true,['sport','deploybtn','back3']);
+ btn.textContent='部署中，检查结果…';
+ msg.style.color='#9fb0d0';msg.textContent='正在部署到服务器，请稍等…';
+ document.getElementById('deplog').textContent='';
+ const wrap=document.getElementById('depprogwrap'),bar=document.getElementById('depprogbar'),txt=document.getElementById('depprogtext');
+ wrap.style.display='block';bar.style.width='0%';txt.textContent='准备部署';
+ const t0=Date.now();let st='';
+ try{
+  // 上一次部署还在后台跑（包括界面超时后）就等它结果，不删状态、不重复启动；
+  // 部署脚本全程硬超时 150 秒，超过 200 秒的 RUNNING 才算残留（与脚本锁一致）。
+  const prev=await existingRunning('/data/adb/muse-deploy.status',200);
+  if(prev.running){msg.textContent='上一次部署还在后台跑，等它结果（不重复启动，本次改的端口不会生效）…';}
+  else{
+   const pw=await writePassFile(cred.pass);
+   const started=pw.ok?await exec("rm -f /data/adb/muse-deploy.status /data/adb/muse-deploy.log /data/adb/muse-deploy.out; [ -f /data/adb/modules/muse-phone/deploy.sh ] || { echo START_FAIL; exit 0; }; nohup sh /data/adb/modules/muse-phone/deploy.sh '"+b64(cred.srv)+"' '"+b64(cred.port)+"' '"+b64(cred.user)+"' '' '"+b64(tport)+"' >/data/adb/muse-deploy.out 2>&1 & pid=$!; sleep 1; if kill -0 $pid 2>/dev/null || [ -f /data/adb/muse-deploy.status ]; then echo started; else echo START_FAIL; fi",8000):'';
+   if(!started.includes('started')){
+    txt.textContent='❌ 部署程序没启动起来';
+    msg.style.color='#f87171';msg.textContent='❌ 启动失败（执行通道没响应或脚本不存在），请重试；还不行就退出模块重新打开';
+    return;
+   }
+  }
+  for(let n=0;n<180;n++){await new Promise(r=>setTimeout(r,1000));
+   const elapsed=Math.round((Date.now()-t0)/1000);
+   const log=await exec('tail -30 /data/adb/muse-deploy.log 2>/dev/null; echo ---STATUS---; cat /data/adb/muse-deploy.status 2>/dev/null',8000);
+   if(execBad(log)){txt.textContent='读取部署进度失败…已等待 '+elapsed+' 秒';continue;}
+   const prog=[...log.split('\n')].reverse().find(l=>l.startsWith('PROGRESS '));
+   if(prog){const m=prog.match(/PROGRESS (\d+)% (.*)/);if(m){bar.style.width=m[1]+'%';txt.textContent=m[2]+' · 已等待 '+elapsed+' 秒';}}
+   else txt.textContent='部署中…已等待 '+elapsed+' 秒（界面最多等 180 秒）';
+   st=(log.split('---STATUS---')[1]||'').trim();
+   if(st!=='DEPLOY_OK'&&st!=='DEPLOY_FAIL'){if(log.includes('部署成功，密钥已自动获取'))st='DEPLOY_OK';else if(log.includes('部署失败'))st='DEPLOY_FAIL';}
+   if(st==='DEPLOY_OK'||st==='DEPLOY_FAIL')break;}
+ }finally{setBusy(false,['sport','deploybtn','back3']);btn.textContent='一键部署到服务器';}
+ const usedSec=Math.max(1,Math.round((Date.now()-t0)/1000));
+ if(st==='DEPLOY_OK'){bar.style.width='100%';txt.textContent='部署完成（本次等待 '+usedSec+' 秒）';
+  const conf=parseConf(await exec('cat /data/adb/muse-server.conf 2>/dev/null'));
+  if(conf&&conf.server===cred.srv&&conf.port===String(+tport)){
+   const gen=await runGen(true);
+   if(!gen.ok){msg.style.color='#f87171';msg.textContent='❌ 服务器部署好了，但手机生成/重启隧道配置失败'+errSnippet(gen)+'，隧道还连不上。留在本步再点一次部署，或回上一步换服务器重新认证';
+    const lg=await exec('tail -5 /data/adb/phone-tunnel.log 2>/dev/null');document.getElementById('deplog').textContent=execBad(lg)?'':lg;}
+   else{DEPLOYED=true;clearPass();
+    if(gen.conflict)showGenWarn('⚠️ 部署好了、隧道配置已生成，但有端口冲突未转发（其余照常连接）：'+gen.conflictText+'。进主界面改掉冲突端口后重新保存即可。');
+    document.getElementById('keystat').textContent='✅ 已获取 ••••'+conf.token.slice(-4);
+    document.getElementById('depstat').textContent='✅ 部署成功';
+    showStep(4);}}
+  else{msg.style.color='#f87171';msg.textContent='❌ 部署完成但没拿到与本服务器匹配的有效密钥配置，留在本步重试，或回上一步换服务器';}
+ }else{msg.style.color='#f87171';msg.textContent=st==='DEPLOY_FAIL'?'❌ 部署失败，留在本步，看日志修好再点部署':'❌ 界面等待超时（180 秒），后台可能还在部署。别重复点，过一会儿再点会接着等上一次结果';
+  const lg=await exec('tail -20 /data/adb/muse-deploy.log 2>/dev/null');
+  document.getElementById('deplog').textContent=(lg==='__TIMEOUT__'||lg.startsWith('__ERR__'))?'':lg;}}
+function showTab(i,el){if(!AUTHED){alert('请先完成认证向导四步');return;}if(i!==2)stopLive();CUR_TAB=i;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');document.querySelectorAll('.page').forEach((p,j)=>p.classList.toggle('active',i===j));if(i===4)loadLog();if(i===1)loadAdb();if(i===3)loadRootToggle();}
+function showTabByIndex(i){const tabs=document.querySelectorAll('.tab');if(tabs[i])showTab(i,tabs[i]);}
+function execFull(cmd,ms){return new Promise(res=>{let done=false;const cb='cb'+Date.now()+Math.floor(Math.random()*99999);
+ const finish=v=>{if(done)return;done=true;delete window[cb];res(v);};
+ window[cb]=(code,out,err)=>finish({code:code,out:out||'',err:err||''});
+ try{ksu.exec(cmd,'{}',cb);}catch(e){finish({code:-1,out:'',err:String(e),chanErr:'__ERR__ '+e});}
+ setTimeout(()=>finish({code:-1,out:'',err:'',timeout:true}),ms||15000);});}
+async function exec(cmd,ms){const r=await execFull(cmd,ms);
+ if(r.timeout)return '__TIMEOUT__';
+ if(r.chanErr)return r.chanErr;
+ return r.out;}
+const PORTS=[['操作手机',5555],['广告拦截管理',41227],['手机代理',7890],['代理控制页',9090]];
+let LOAD_BUSY=false,ADB_BUSY=false,REFRESH_BUSY=false;
+async function load(){
+ if(LOAD_BUSY||!AUTHED)return;LOAD_BUSY=true;try{
+ const det=await tunnelStateDetail();
+ const state=det.state,connected=state==='connected';
+ const up=await exec('cat /proc/uptime',5000);
+ const secs=execBad(up)?NaN:parseInt(up.split(' ')[0]||0);
+ document.getElementById('status').innerHTML= '<div class="big"><span class="dot '+(connected?'on':'off')+'"></span>'+esc(stateLabel(state))+'</div>'+
+ '<div class="row"><span class="k">详情</span><span style="text-align:right">'+esc(det.detail||'')+'</span></div>'+
+ '<div class="row"><span class="k">开机时长</span><span>'+(Number.isFinite(secs)?Math.floor(secs/3600)+' 小时 '+Math.floor(secs%3600/60)+' 分':'读不到')+'</span></div>'+
+ '<div class="row"><span class="k">服务器</span><span id="srvinfo2">'+esc(SERVER_INFO||'已认证')+'</span></div>'+
+ (det.adbBlocked?'<div class="row"><span class="k">操作通道保护</span><span style="text-align:right;color:#f87171">⛔ 已拦截：'+esc(det.adbDetail)+'</span></div>':'')+
+ (det.genConflict?'<div class="row"><span class="k">转发冲突</span><span style="text-align:right;color:#fbbf24">⚠️ 冲突项未转发：'+esc(det.genConflictText)+'</span></div>':'');
+ // 端口「通」三条件：开关开着 + 本地在 127.0.0.1/全网监听 + 隧道已连接。缺一不报通。
+ const swR=await exec('cat /data/adb/muse-switch.conf 2>/dev/null',5000);
+ const dpR=await exec('cat /data/adb/muse-defports.conf 2>/dev/null',5000);
+ const cfgBad=execBad(swR)||execBad(dpR);
+ const swm={},dpm={};
+ if(!cfgBad){
+  swR.trim().split('\n').forEach(l=>{const q=l.trim().split(/\s+/);if(q[0])swm[q[0]]=q[1];});
+  dpR.trim().split('\n').forEach(l=>{const q=l.trim().split(/\s+/);if(q[0]&&/^\d+$/.test(q[1]||''))dpm[q[0]]=+q[1];});
+ }
+ const ssR=await exec('ss -tln 2>/dev/null',5000);
+ let html='';
+ for(const d of DEFS.slice(0,4)){
+   const name=d[1],port=d[2],remote=dpm[d[0]]||d[3];
+   const on=swm[d[0]]!==undefined?swm[d[0]]==='1':true;
+   let label,ok=false;
+   if(cfgBad||execBad(ssR))label='读不到';
+   else if(!on)label='已关闭';
+   else{
+    const addrs=ssR.split('\n').map(l=>{const f=l.trim().split(/\s+/);return f[3]||'';})
+      .filter(a=>a.endsWith(':'+port)).map(a=>a.slice(0,a.length-String(port).length-1));
+    if(!addrs.length)label='手机服务没开';
+    else if(!addrs.some(addrLoopbackOk))label='服务没开在本机';
+    else if(!connected)label=stateLabel(state).replace('隧道','');
+    else{label='已通';ok=true;}
+   }
+   html+='<div class="row"><span>'+esc(name)+' <span class="k">手机'+esc(port)+' → 服务器'+esc(remote)+'</span></span><span class="badge'+(ok?'':' off2')+'">'+esc(label)+'</span></div>';
+ }
+ document.getElementById('ports').innerHTML=html;
+ }finally{LOAD_BUSY=false;}
+}
+async function loadLog(){
+ const el=document.getElementById('log'),msg=document.getElementById('logmsg');
+ const r=await execFull('tail -100 /data/adb/phone-tunnel.log 2>/dev/null',8000);
+ if(r.timeout||r.chanErr){if(msg)msg.textContent='❌ 日志读取失败（执行通道没响应），点「刷新日志」重试';return;}
+ el.textContent=r.out.trim()||'暂无日志';
+ if(msg)msg.textContent='已刷新 · '+new Date().toLocaleTimeString()+(r.err?' · 读取提示：'+r.err.trim().slice(0,120):'');
+ el.scrollTop=el.scrollHeight;
+}
+async function copyLog(){
+ const el=document.getElementById('log'),msg=document.getElementById('logmsg');
+ const text=el?el.textContent:'';
+ if(!text||text==='加载中…'){if(msg)msg.textContent='还没有日志可复制，先刷新日志';return;}
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);}
+  else{
+   const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+   document.body.appendChild(ta);ta.select();
+   const ok=document.execCommand&&document.execCommand('copy');ta.remove();
+   if(!ok)throw new Error('copy unsupported');
+  }
+  if(msg)msg.textContent='✅ 日志已复制（'+text.split('\n').length+' 行）';
+ }catch(e){
+  // 复制不了就选中日志文本，让用户长按复制，不假装复制成功
+  const range=document.createRange();range.selectNodeContents(el);
+  const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+  if(msg)msg.textContent='⚠️ 自动复制失败，已选中日志，请长按复制';
+ }
+}
+async function refreshCurrent(){
+ if(!AUTHED||REFRESH_BUSY)return;REFRESH_BUSY=true;
+ try{
+  if(CUR_TAB===0){await load();}
+  else if(CUR_TAB===1){await loadAdb();if(!PORTCFG_LOADED)await loadPortCfg(true);}
+  else if(CUR_TAB===2){const img=document.getElementById('shotimg');if(LIVE||(img&&img.style.display!=='none'))await shot();else shotMsg('点「截图」或「实时画面」查看屏幕');}
+  else if(CUR_TAB===3){await loadRootToggle();const o=document.getElementById('diagout');if(o&&!o.textContent)o.textContent='点「开始诊断」刷新诊断结果';}
+  else if(CUR_TAB===4){await loadLog();}
+ }finally{REFRESH_BUSY=false;}
+}
+async function act(a){
+ if(ACT_BUSY){const m=document.getElementById('msg');if(m){m.style.color='#fbbf24';m.textContent='正在执行上一个操作，别重复点';}return;}ACT_BUSY=true;
+ const msg=document.getElementById('msg');msg.style.color='#4ade80';
+ const fail=t=>{msg.style.color='#f87171';msg.textContent=t;};
+ try{
+ if(a==='restart'){
+  const r=await execOk('rm -f /data/adb/tunnel.stop; echo "$(date +%s)-$$" > /data/adb/muse-tunnel.restart && { pkill frpc; true; }');
+  if(!r.ok){fail('❌ 重启命令没执行成功'+errSnippet(r)+'，隧道状态没变，看日志');return;}
+  msg.textContent='隧道重启中…';
+  let state='connecting';
+  for(let i=0;i<6;i++){await new Promise(res=>setTimeout(res,1000));state=await tunnelState();if(state==='connected'||state==='waiting_wifi'||state==='unauthenticated')break;}
+  if(state==='connected')msg.textContent='✅ 隧道已重启并连上';
+  else if(state==='waiting_wifi')fail('⚠️ 已重启，但当前是仅 WiFi 模式且没连 WiFi，等 WiFi 后自动连');
+  else if(state==='unauthenticated')fail('⚠️ 已重启，但服务器配置无效（未认证），请重新认证');
+  else if(state==='unknown')fail('⚠️ 重启命令已执行，但隧道状态读不到，点刷新确认');
+  else fail('⚠️ 重启命令已执行，隧道还没连上（连接中/重连中），看状态和日志');
+ }
+ if(a==='stop'){
+  const r=await execOk('touch /data/adb/tunnel.stop && { pkill frpc; true; }');
+  if(!r.ok){fail('❌ 停止命令没执行成功'+errSnippet(r)+'，隧道可能还在跑');return;}
+  let state='connecting';
+  for(let i=0;i<5;i++){state=await tunnelState();if(state==='stopped'||state==='unknown'||state==='unauthenticated')break;await new Promise(res=>setTimeout(res,1000));}
+  if(state==='stopped')msg.textContent='✅ 隧道已停止，点「重启隧道」恢复';
+  else if(state==='unknown')fail('⚠️ 停止命令已执行，但隧道状态读不到，点刷新确认');
+  else fail('⚠️ 停止命令已执行，但隧道还没完全停下（'+stateLabel(state)+'），看日志');
+ }
+ if(a==='wifi'||a==='all'){
+  const mode=a==='wifi'?'wifi':'all';
+  const w=await writeFileAtomic('/data/adb/tunnel.net',mode+'\n');
+  const back=w.ok?await exec('cat /data/adb/tunnel.net 2>/dev/null',5000):'';
+  if(!w.ok||execBad(back)||back.trim()!==mode)fail('❌ 设置没保存成功'+errSnippet(w)+'，还是原来的网络模式');
+  else msg.textContent=mode==='wifi'?'✅ 已设为仅 WiFi 连接（没连 WiFi 时隧道等着不连）':'✅ 已设为所有网络连接';
+ }
+ }finally{ACT_BUSY=false;}
+ setTimeout(load,1000);
+}
+async function tool(t){
+ if(TOOL_BUSY)return;TOOL_BUSY=true;
+ const out=document.getElementById('toolout');out.textContent='执行中…';
+ try{
+  if(t==='wake'){const r=await execOk('input keyevent KEYCODE_WAKEUP');out.textContent=r.ok?'✅ 屏幕已唤醒':'❌ 唤醒失败'+errSnippet(r)+'，重试';}
+ }finally{TOOL_BUSY=false;}
+}
+async function loadAdb(){
+ if(ADB_BUSY||!AUTHED)return;ADB_BUSY=true;try{
+ const raw=await exec("ss -tn 2>/dev/null | grep ':5555' | grep ESTAB",5000);
+ if(execBad(raw)){document.getElementById('adbconns').innerHTML='<div class="row"><span class="k">连接状态读不到，点刷新重试</span></div>';}
+ else{
+  const peers=[...new Set(raw.trim().split('\n').filter(Boolean).map(l=>{const m=l.match(/(\d+\.\d+\.\d+\.\d+)/g);return m?m[m.length-1]:'';}))];
+  document.getElementById('adbconns').innerHTML=peers.length?peers.map(ip=>'<div class="row"><span>'+esc(ip==='127.0.0.1'?'Muse（隧道）':ip)+'</span><span class="badge">已连接</span></div>').join(''):'暂无连接';
+ }
+ const hist=await exec('tail -100 /data/adb/adb5555.log 2>/dev/null',5000);
+ if(execBad(hist)){document.getElementById('adbhist').innerHTML='<div class="row"><span class="k">连接历史读不到，点刷新重试</span></div>';return;}
+ const lines=hist.trim().split('\n').filter(Boolean).reverse();
+ // 合并同类：相邻相同记录合并计数；同一对象连上/断开反复横跳也合并成一条
+ const entries=lines.map(l=>{
+   let txt=l.slice(20).replace(/\[::ffff:(\d+\.\d+\.\d+\.\d+)\]:\d+/g,(m,ip)=>ip==='127.0.0.1'?'Muse（隧道）':ip);
+   txt=txt.replace('连接中:','🟢 连上了：').replace('已断开:','🔴 断开了：').replace('模块启动，ADB 5555 已开启（仅 Muse 可连）','🚀 模块启动').replace('模块服务启动（guardian+supervisor 守护）','🚀 模块启动').replace('定时关闭 ADB','⏰ 定时关闭').replace(/ADB 5555 已开启（防火墙已校验，仅本机隧道可连）/,'🛡 操作通道已开启');
+   return {t:l.slice(5,16),txt:txt};
+ });
+ const merged=[];
+ for(const e of entries){
+   const last=merged[merged.length-1];
+   const peer=x=>x.replace(/^(?:🟢|🔴) (连上了|断开了)：\s*/,'');
+   const isConn=x=>/^(?:🟢|🔴) (连上了|断开了)：/.test(x);
+   if(last&&last.txt===e.txt){last.count++;last.t2=e.t;}
+   else if(last&&isConn(last.txt)&&isConn(e.txt)&&peer(last.txt)===peer(e.txt)&&(()=>{const pm=t=>{const m=String(t).match(/(\d+)-(\d+) (\d+):(\d+)/);return m?((+m[1])*31+(+m[2]))*1440+(+m[3])*60+(+m[4]):0;};return Math.abs(pm(last.t2)-pm(e.t))<=15;})()){last.count++;last.t2=e.t;last.flap=true;}
+   else merged.push({t:e.t,t2:e.t,txt:e.txt,count:1,flap:false});
+ }
+ document.getElementById('adbhist').innerHTML=merged.length?merged.map(e=>{
+   const txt=e.flap?('🔁 反复连断：'+e.txt.replace(/^(?:🟢|🔴) (连上了|断开了)：\s*/,'')):e.txt;
+   const time=e.count>1?(e.t2+' ~ '+e.t):e.t;
+   return '<div class="hrow"><span class="htime">'+esc(time)+'</span><span style="flex:1">'+esc(txt)+'</span>'+(e.count>1?'<span class="hcount">×'+e.count+'</span>':'')+'</div>';
+ }).join(''):'暂无记录';
+ }finally{ADB_BUSY=false;}
+}
+async function addPort(){
+ const btn=document.getElementById('addportbtn');
+ if(SAVE_BUSY){document.getElementById('portlist').textContent='正在保存，别重复点';return;}
+ if(!AUTHED||!PORTCFG_LOADED||btn.disabled)return;
+ const lv=document.getElementById('plocal').value.trim(),rv=document.getElementById('premote').value.trim();
+ const l=+lv,r=+rv;
+ if(!/^\d+$/.test(lv)||!/^\d+$/.test(rv)||l<1||l>65535||r<1||r>65535){alert('端口填 1-65535 的整数');return;}
+ SAVE_BUSY=true;btn.disabled=true;
+ try{
+  const existing=await exec('cat /data/adb/muse-ports.conf 2>/dev/null',8000);
+  const scanConf=await exec('cat /data/adb/muse-scan-ports.conf 2>/dev/null',8000);
+  const swR=await exec('cat /data/adb/muse-switch.conf 2>/dev/null',8000);
+  const dpR=await exec('cat /data/adb/muse-defports.conf 2>/dev/null',8000);
+  const conf=parseConf(await exec('cat /data/adb/muse-server.conf 2>/dev/null',8000));
+  if(execBad(existing)||execBad(scanConf)||execBad(swR)||execBad(dpR)){document.getElementById('portlist').textContent='❌ 读取现有转发失败，没添加，请重试';return;}
+  const rows=existing.trim().split('\n').filter(Boolean).map(x=>x.trim().split(/\s+/));
+  const scanRows=scanConf.trim().split('\n').filter(Boolean).map(x=>x.trim().split(/\s+/));
+  const swm={},dpm={};
+  swR.trim().split('\n').forEach(x=>{const q=x.trim().split(/\s+/);if(q[0])swm[q[0]]=q[1];});
+  dpR.trim().split('\n').forEach(x=>{const q=x.trim().split(/\s+/);if(q[0]&&/^\d+$/.test(q[1]||''))dpm[q[0]]=+q[1];});
+  const enabledDefs=DEFS.filter(d=>swm[d[0]]!==undefined?swm[d[0]]==='1':['adb','adguard','proxy','mihomo'].includes(d[0]));
+  if(conf&&+conf.port===r){alert('❌ 没添加，端口冲突：服务器端口 '+r+' 是隧道服务本身的端口');return;}
+  if(DEFS.some(d=>d[2]===l)){alert('❌ 没添加：手机端口 '+l+' 已有默认转发，在上面开关里控制它');return;}
+  if(rows.some(x=>+x[1]===l&&x[0]!=='custom'+l)){alert('❌ 没添加，端口冲突：手机端口 '+l+' 已有其他自定义转发');return;}
+  if(scanRows.some(x=>+x[1]===l)){alert('❌ 没添加，端口冲突：手机端口 '+l+' 已被扫描转发占用');return;}
+  if(rows.some(x=>+x[2]===r&&x[0]!=='custom'+l)){alert('❌ 没添加，端口冲突：服务器端口 '+r+' 已被自定义转发占用');return;}
+  const defHit=enabledDefs.find(d=>(dpm[d[0]]||d[3])===r);
+  if(defHit){alert('❌ 没添加，端口冲突：服务器端口 '+r+' 已被默认转发「'+defHit[1]+'」占用');return;}
+  if(scanRows.some(x=>+x[2]===r)){alert('❌ 没添加，端口冲突：服务器端口 '+r+' 已被扫描转发占用');return;}
+  const kept=existing.split('\n').filter(x=>x.trim()&&!x.trim().startsWith('custom'+l+' '));
+  const expected=kept.concat(['custom'+l+' '+l+' '+r]).join('\n')+'\n';
+  const w=await saveConfAtomic('/data/adb/muse-ports.conf',expected);
+  if(!w.ok){document.getElementById('portlist').textContent=saveFailText(w);return;}
+  document.getElementById('portlist').textContent='✅ 已添加 '+l+' → '+r+'，隧道重启中'+genConflictSuffix(w);
+  setTimeout(load,2000);
+ }finally{SAVE_BUSY=false;btn.disabled=!PORTCFG_LOADED;}
+}
+async function diag(){
+ const out=document.getElementById('diagout'),btn=document.getElementById('diagbtn');
+ if(btn&&btn.disabled)return;
+ if(btn)btn.disabled=true;
+ out.textContent='诊断中…';
+ try{
+  const mem=await exec("grep MemAvailable /proc/meminfo",8000);
+  const bat=await exec("dumpsys battery | grep -E '^  level:|^  temperature:'",8000);
+  const therm=await exec("dumpsys thermalservice | grep -E 'mName=AP|mName=SKIN|Thermal Status' | head -3",8000);
+  const det=await tunnelStateDetail();
+  const mm=execBad(mem)?null:mem.match(/(\d+)/);const gb=mm?(+mm[1]/1048576).toFixed(1):null;
+  const lv=execBad(bat)?null:(bat.match(/level:\s*(\d+)/)||[])[1];
+  const bt=execBad(bat)?null:(bat.match(/temperature:\s*(\d+)/)||[])[1];const btc=bt?(+bt/10).toFixed(1):null;
+  const ap=execBad(therm)?null:(therm.match(/mValue=([\d.]+)[^}]*mName=AP/)||[])[1];
+  const skin=execBad(therm)?null:(therm.match(/mValue=([\d.]+)[^}]*mName=SKIN/)||[])[1];
+  const tsRaw=execBad(therm)?null:(therm.match(/Thermal Status:\s*(\d+)/)||[])[1];
+  const ts=tsRaw==null?null:+tsRaw;
+  const missing=[],problems=[],warns=[];
+  if(gb==null)missing.push('内存');else if(+gb<0.5)problems.push('可用内存只剩 '+gb+' GB，很紧张');else if(+gb<1)warns.push('可用内存 '+gb+' GB，偏低');
+  if(lv==null)missing.push('电量');else if(+lv<=10)problems.push('电量只剩 '+lv+'%');else if(+lv<=20)warns.push('电量 '+lv+'%，偏低');
+  if(btc==null)missing.push('电池温度');else if(+btc>=45)problems.push('电池温度 '+btc+'℃，偏高');
+  if(ap==null)missing.push('处理器温度');
+  if(skin==null)missing.push('机身温度');
+  if(ts==null||!Number.isFinite(ts))missing.push('温度状态');
+  else if(ts>=3)problems.push('手机发热严重，建议停一会儿降温');
+  else if(ts===2)warns.push('手机有点热');
+  else if(ts!==0&&ts!==1)missing.push('温度状态（不认识的值 '+ts+'）');
+  if(det.state==='unauthenticated')problems.push('未认证，隧道不会连');
+  else if(det.state==='stopped')warns.push('隧道已手动停止');
+  else if(det.state==='waiting_wifi')warns.push('隧道在等 WiFi');
+  else if(det.state==='connecting')warns.push('隧道还没连上（连接中）');
+  else if(det.state==='unknown')missing.push('隧道状态');
+  if(det.adbBlocked)problems.push('ADB 防火墙拦截：'+det.adbDetail);
+  if(det.genConflict)warns.push('端口冲突未转发：'+det.genConflictText);
+  let concl;
+  if(problems.length)concl='⚠️ 有问题：'+problems.join('；')+(warns.length?'。另外：'+warns.join('；'):'');
+  else if(missing.length)concl='⚠️ 数据不完整，读不到：'+missing.join('、')+'，无法判断整体是否正常（这不是确认正常）'+(warns.length?'。已知的提醒：'+warns.join('；'):'');
+  else if(warns.length)concl='基本正常，但注意：'+warns.join('；');
+  else concl='✅ 隧道已连接，内存、电量、温度都正常';
+  out.textContent='隧道：'+stateLabel(det.state)+'（'+(det.detail||'')+'）'+(det.adbBlocked?'\nADB 防火墙：⛔ 已拦截（'+det.adbDetail+'）':'')+(det.genConflict?'\n端口冲突：⚠️ 冲突项未转发（'+det.genConflictText+'）':'')+'\n可用内存：'+(gb==null?'读不到':gb+' GB')+'\n电量：'+(lv==null?'读不到':lv+'%')+'\n电池温度：'+(btc==null?'读不到':btc+'℃')+'\n处理器温度：'+(ap==null?'读不到':ap+'℃')+'\n机身温度：'+(skin==null?'读不到':skin+'℃')+'\n结论：'+concl;
+ }finally{if(btn)btn.disabled=false;}
+}
+const KNOWN={
+5555:['操作手机','高','可完全控制手机，Muse 操作必需','def'],
+41227:['广告拦截管理','中','DNS 广告拦截管理页','def'],
+7890:['手机代理','中','手机代理服务','def'],
+9090:['代理控制页','中','代理控制面板 API','def'],
+21118:['RustDesk 远程桌面','高','远程看屏控制','rec'],
+21116:['RustDesk','中','远程桌面服务',''],
+8022:['Termux SSH','高','手机命令行登录',''],
+22:['SSH','高','命令行登录',''],
+8080:['文件服务','中','可能是文件共享/网页服务',''],
+5037:['电脑连接桥','高','电脑端连接桥接',''],
+27042:['调试工具','高','高风险，别开','no'],
+53:['DNS','低','域名解析',''],
+853:['DNS over TLS','低','加密域名解析',''],
+1080:['SOCKS 代理','中','代理端口',''],
+3128:['HTTP 代理','中','代理端口',''],
+9000:['开发服务','中','可能是调试/管理服务',''],
+8000:['开发服务','中','可能是临时网页服务',''],
+5000:['开发服务','中','可能是临时网页服务',''],
+8888:['管理/开发服务','中','常见管理面板端口',''],
+10000:['Webmin/管理','中','管理面板端口',''],
+5900:['VNC 远程桌面','高','远程看屏控制',''],
+3389:['远程桌面','高','RDP 远程控制',''],
+3306:['MySQL 数据库','高','数据库别暴露','no'],
+6379:['Redis 数据库','高','数据库别暴露','no'],
+27017:['MongoDB 数据库','高','数据库别暴露','no'],
+};
+const RISK_COLOR={'高':'#f87171','中':'#fbbf24','低':'#4ade80','未知':'#94a3b8'};
+async function scanPorts(){
+ if(SCAN_BUSY||SAVE_BUSY)return;SCAN_BUSY=true;
+ const btn=document.getElementById('scanbtn'),list=document.getElementById('scanlist'),msg=document.getElementById('scanmsg');
+ const ss=document.getElementById('scansave');
+ const hadList=!!list.querySelector('.scanck');
+ // saved=unknown 时保留的原勾选：重扫前先记下界面上勾着的端口
+ const prevChecked=new Set([...list.querySelectorAll('.scanck:checked')].map(c=>+c.value));
+ btn.disabled=true;btn.textContent='扫描中…';ss.disabled=true;
+ try{
+  const raw=await exec('sh /data/adb/modules/muse-phone/scan.sh',60000);
+  if(execBad(raw)){
+   // 扫描失败不清旧列表、不清勾选，保存按钮恢复到扫描前状态
+   msg.style.color='#f87171';msg.textContent='❌ 扫描失败（执行通道没响应）'+(hadList?'，已保留上次扫描结果和勾选':'')+'，点重新扫描';
+   ss.disabled=!hadList;return;
+  }
+  // scan.sh 每行 8 字段：proto|port|addr|proc|pid|scope|scope_label|saved
+  // saved: 1=已勾选保存 0=未勾选 unknown=已保存配置读不到（保留原勾选，别清空）
+  // 同一 proto+port 监听多个地址时每地址一行，界面按端口分组但逐行保留全部地址。
+  const groups=new Map();let anyUnknown=false,anySaved=false;
+  for(const line of raw.trim().split('\n').filter(Boolean)){
+    const f=line.split('|');
+    const proto=f[0],port=f[1],addr=f[2]||'',proc=f[3]||'',pid=f[4]||'',scope=f[5]||'',scopeLabel=f[6]||'';
+    const saved=['1','0','unknown'].includes(f[7])?f[7]:'unknown';
+    if(!/^\d+$/.test(port)||+port<1||+port>65535)continue;
+    if(saved==='unknown')anyUnknown=true;
+    if(saved==='1')anySaved=true;
+    const key=proto+':'+port;
+    if(!groups.has(key))groups.set(key,{proto:proto,port:+port,addrs:[],saved:saved});
+    const g=groups.get(key);
+    if(saved==='1')g.saved='1';
+    else if(saved==='unknown'&&g.saved!=='1')g.saved='unknown';
+    if(!g.addrs.some(a=>a.addr===addr))g.addrs.push({addr:addr,proc:proc,pid:pid,scope:scope,scopeLabel:scopeLabel});
+  }
+  const items=[...groups.values()].sort((a,b)=>{
+    const ka=KNOWN[a.port]?0:1,kb=KNOWN[b.port]?0:1;
+    return ka-kb||a.port-b.port;
+  });
+  if(!items.length){list.innerHTML='<div class="row"><span class="k">没扫到监听端口</span></div>';ss.style.display='none';return;}
+  list.innerHTML=items.map(it=>{
+    const k=KNOWN[it.port];
+    const name=k?k[0]:'未知端口';
+    const risk=k?k[1]:'未知';
+    const desc=k?k[2]:'不知道是什么，建议不开';
+    const tag=k?k[3]:'no';
+    const isDef=tag==='def';
+    // unknown：保留原勾选，绝不按未勾选重画（否则一保存就把旧转发清掉）
+    const checked=isDef||it.saved==='1'||(it.saved==='unknown'&&prevChecked.has(it.port))||(tag==='rec'&&!anySaved&&!anyUnknown);
+    const loopScopes=['loopback','wildcard','ipv6-loopback','ipv6-wildcard'];
+    const addrBad=it.proto==='tcp'&&!it.addrs.some(a=>loopScopes.includes(a.scope)||addrLoopbackOk(a.addr));
+    const badge=it.proto==='udp'?'<span class="badge off2">不支持转发</span>':isDef?'<span class="badge">已默认转发</span>':tag==='rec'?'<span class="badge">推荐</span>':tag==='no'?'<span class="badge off2">建议不开</span>':'';
+    const addrLines=it.addrs.map(a=>'<span class="k" style="font-size:12px;display:block">应用：'+esc(a.proc||'未知')+(a.pid?'（PID '+esc(a.pid)+'）':'')+' · 监听：'+esc(a.addr)+'（'+esc(a.scopeLabel||addrLabel(a.addr))+'）</span>').join('');
+    return '<label class="row" style="align-items:flex-start;gap:10px;cursor:pointer">'
+      +'<input type="checkbox" class="scanck" value="'+it.port+'" '+((checked&&it.proto==='tcp')?'checked':'')+((isDef||it.proto==='udp')?' disabled':'')+' style="width:20px;height:20px;margin-top:2px;flex:none">'
+      +'<span style="flex:1"><b>'+esc(name)+'</b> <span class="k">'+esc(String(it.proto).toUpperCase())+' '+esc(it.port)+'</span> '+badge+(addrBad?' <span class="badge off2">监听地址可能转发不通</span>':'')+'<br>'
+      +addrLines
+      +'<span style="font-size:12px;color:'+esc(RISK_COLOR[risk]||'#94a3b8')+'">风险：'+esc(risk)+'</span> <span class="k" style="font-size:12px">'+esc(desc)+'</span></span></label>';
+  }).join('');
+  ss.style.display='block';ss.disabled=false;
+  if(anyUnknown){msg.style.color='#fbbf24';msg.textContent='⚠️ 已保存的扫描转发读不到（saved=unknown），已保留原勾选，保存前请核对勾选再保存';}
+  else{msg.style.color='#9fb0d0';msg.textContent='扫描完成，勾选后点保存';}
+ }finally{SCAN_BUSY=false;btn.disabled=false;btn.textContent='重新扫描';}
+}
+async function saveScan(){
+ const btn=document.getElementById('scansave'),msg=document.getElementById('scanmsg');
+ if(SAVE_BUSY||SCAN_BUSY){msg.style.color='#fbbf24';msg.textContent='正在保存/扫描，别重复点';return;}
+ if(btn.disabled)return;
+ const ports=[...document.querySelectorAll('.scanck:checked:not(:disabled)')].map(c=>+c.value);
+ if(ports.some(x=>!Number.isInteger(x)||x<1||x>65535)||new Set(ports).size!==ports.length){msg.style.color='#f87171';msg.textContent='端口不合法或重复，请重新扫描勾选';return;}
+ SAVE_BUSY=true;btn.disabled=true;
+ try{
+  const dpR=await exec('cat /data/adb/muse-defports.conf 2>/dev/null',8000);
+  const swR=await exec('cat /data/adb/muse-switch.conf 2>/dev/null',8000);
+  const customR=await exec('cat /data/adb/muse-ports.conf 2>/dev/null',8000);
+  const conf=parseConf(await exec('cat /data/adb/muse-server.conf 2>/dev/null',8000));
+  if(execBad(dpR)||execBad(swR)||execBad(customR)){msg.style.color='#f87171';msg.textContent='❌ 读取现有转发失败，没保存，勾选保留，请重试';return;}
+  const dpm={},swm={};
+  dpR.trim().split('\n').forEach(l=>{const q=l.trim().split(/\s+/);if(q[0]&&/^\d+$/.test(q[1]||''))dpm[q[0]]=+q[1];});
+  swR.trim().split('\n').forEach(l=>{const q=l.trim().split(/\s+/);if(q[0])swm[q[0]]=q[1];});
+  const defByRemote={},defByLocal={};
+  DEFS.forEach(d=>{
+   const on=swm[d[0]]!==undefined?swm[d[0]]==='1':['adb','adguard','proxy','mihomo'].includes(d[0]);
+   if(!on)return;
+   const remote=dpm[d[0]]||d[3];
+   defByRemote[remote]={name:d[1],local:d[2]};defByLocal[d[2]]={name:d[1],remote:remote};
+  });
+  const customByRemote={},customByLocal={};
+  customR.trim().split('\n').filter(Boolean).forEach(l=>{const q=l.trim().split(/\s+/);
+   if(/^\d+$/.test(q[1]||'')&&/^\d+$/.test(q[2]||'')){customByLocal[+q[1]]=+q[2];customByRemote[+q[2]]=+q[1];}});
+  const lines=[],conflicts=[];let skipped=0;const usedRemote={};
+  for(const x of ports){
+   const remote=x<1024?x+10000:x;
+   if(conf&&+conf.port===remote){conflicts.push('手机 '+x+' → 服务器 '+remote+' 和隧道服务本身的端口撞了');continue;}
+   if(defByLocal[x]&&defByLocal[x].remote===remote){skipped++;continue;}
+   if(defByLocal[x]){conflicts.push('手机 '+x+' 已有默认转发（'+defByLocal[x].name+' → 服务器 '+defByLocal[x].remote+'）');continue;}
+   if(defByRemote[remote]){conflicts.push('手机 '+x+' → 服务器 '+remote+' 已被默认转发「'+defByRemote[remote].name+'」占用');continue;}
+   if(customByLocal[x]===remote){skipped++;continue;}
+   if(customByLocal[x]){conflicts.push('手机 '+x+' 已有自定义转发 → 服务器 '+customByLocal[x]);continue;}
+   if(customByRemote[remote]){conflicts.push('手机 '+x+' → 服务器 '+remote+' 已被自定义转发（手机 '+customByRemote[remote]+'）占用');continue;}
+   if(usedRemote[remote]){conflicts.push('手机 '+x+' 和手机 '+usedRemote[remote]+' 都要转发到服务器 '+remote);continue;}
+   usedRemote[remote]=x;lines.push('scan'+x+' '+x+' '+remote);
+  }
+  if(conflicts.length){msg.style.color='#f87171';msg.textContent='❌ 没保存，端口冲突：'+conflicts.join('；')+'。取消勾选冲突的，或先改掉占用的转发';return;}
+  const expected=lines.length?lines.join('\n')+'\n':'';
+  const w=await saveConfAtomic('/data/adb/muse-scan-ports.conf',expected);
+  if(!w.ok){msg.style.color='#f87171';msg.textContent=saveFailText(w)+'（勾选保留）';return;}
+  msg.style.color=w.genConflict?'#fbbf24':'#4ade80';
+  msg.textContent=(lines.length?('✅ 已保存 '+lines.length+' 个端口转发，隧道重启中'):'✅ 已清空扫描转发，隧道重启中')+(skipped?'（'+skipped+' 个本来就已转发，没重复加）':'')+genConflictSuffix(w);
+  setTimeout(load,2000);
+ }finally{SAVE_BUSY=false;btn.disabled=false;}
+}
+async function loadRootToggle(){
+ const ck=document.getElementById('rootck'),msg=document.getElementById('rootmsg');if(!ck)return;
+ const r=await exec('[ -f /data/adb/muse-root.enabled ] && echo on || echo off',5000);
+ if(execBad(r)){msg.style.color='#f87171';msg.textContent='状态读不到，点刷新重试';return;}
+ const on=r.trim()==='on';ck.checked=on;
+ msg.style.color=on?'#fbbf24':'#9fb0d0';
+ msg.textContent=on?'⚠️ 已开启：Muse 现在能以 root 执行命令':'已关闭：Muse 只有普通权限';
+}
+async function toggleRoot(ck){
+ const msg=document.getElementById('rootmsg');
+ if(ck.checked&&!confirm('开启 Root 命令通道？\n\n开了 Muse 能以最高权限执行命令、改非系统文件；系统文件（/system、/vendor 等）只读，写删改会被拦截。每次执行都会记日志。')){ck.checked=false;return;}
+ ck.disabled=true;
+ try{
+  const cmd=ck.checked?'touch /data/adb/muse-root.enabled':'rm -f /data/adb/muse-root.enabled';
+  const r=await execOk(cmd);
+  const back=await exec('[ -f /data/adb/muse-root.enabled ] && echo on || echo off',5000);
+  if(!r.ok||execBad(back)||(back.trim()==='on')!==ck.checked){
+   ck.checked=!ck.checked;msg.style.color='#f87171';msg.textContent='❌ 没保存成功'+errSnippet(r)+'，状态没变';return;
+  }
+  msg.style.color=ck.checked?'#fbbf24':'#4ade80';
+  msg.textContent=ck.checked?'⚠️ 已开启：Muse 现在能以 root 执行命令':'✅ 已关闭：Muse 只有普通权限';
+ }finally{ck.disabled=false;}
+}
+async function loadAll(){if(!AUTHED||REFRESH_BUSY)return;REFRESH_BUSY=true;try{if(!PORTCFG_LOADED&&!PORTCFG_LOADING)loadPortCfg();await load();if(CUR_TAB===1)await loadAdb();if(CUR_TAB===4)await loadLog();}finally{REFRESH_BUSY=false;}}
+
+['srv','sshport','suser','spass'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{if(SSH_OK){SSH_OK=false;CRED=null;document.getElementById('step2next').style.display='none';document.getElementById('loginmsg').textContent='已修改，请重新登录验证';}}));
+
+const DEFS=[['adb','操作手机',5555,15555],['adguard','广告拦截管理',41227,41227],['proxy','手机代理',7890,17890],['mihomo','代理控制页',9090,19090],['rustdesk','RustDesk 远程桌面',21118,21118],['ssh','Termux SSH',8022,18022],['files','文件服务',8080,18080]];
+async function loadPortCfg(force){
+ if(!AUTHED||PORTCFG_LOADING||SAVE_BUSY)return;
+ if(PORTCFG_LOADED&&!force)return;
+ PORTCFG_LOADING=true;
+ ['saveswitchbtn','addportbtn'].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=true;});
+ try{
+  const sw=await exec('cat /data/adb/muse-switch.conf 2>/dev/null');
+  const dp=await exec('cat /data/adb/muse-defports.conf 2>/dev/null');
+  if(execBad(sw)||execBad(dp)){
+   PORTCFG_LOADED=false;
+   const warn=document.getElementById('portcfgwarn'),wm=document.getElementById('portcfgwarnmsg');
+   if(warn)warn.style.display='block';
+   if(wm)wm.textContent='端口开关/默认端口配置读取失败（执行通道没响应），所以下面保存按钮暂时禁用——读不到旧配置就保存，可能会把原来的转发覆盖掉。点下面重新加载，还不行就退出模块重新打开。';
+   const sm=document.getElementById('switchmsg');
+   if(sm){sm.style.color='#f87171';sm.textContent='配置没加载出来，保存已禁用，原因见页面上方';}
+   return;
+  }
+  const warn=document.getElementById('portcfgwarn');if(warn)warn.style.display='none';
+  const swm={},dpm={};
+  sw.trim().split('\n').forEach(l=>{const q=l.trim().split(/\s+/);if(q[0]&&!q[0].startsWith('#'))swm[q[0]]=q[1];});
+  dp.trim().split('\n').forEach(l=>{const q=l.trim().split(/\s+/);if(q[0]&&!q[0].startsWith('#')&&/^\d+$/.test(q[1]||'')&&+q[1]>=1&&+q[1]<=65535)dpm[q[0]]=q[1];});
+  PORTCFG_REMOTES={};DEFS.forEach(d=>{PORTCFG_REMOTES[d[0]]=dpm[d[0]]||String(d[3]);});
+  document.getElementById('portswitch').innerHTML=DEFS.map(d=>{
+   const on=swm[d[0]]!==undefined?swm[d[0]]==='1':['adb','adguard','proxy','mihomo'].includes(d[0]);
+   return '<label class="row" style="cursor:pointer"><span>'+esc(d[1])+' <span class="k">手机'+esc(d[2])+' → 服务器'+esc(PORTCFG_REMOTES[d[0]])+'</span></span><input type="checkbox" class="swck" value="'+esc(d[0])+'" '+(on?'checked':'')+' style="width:22px;height:22px;flex:none"></label>';}).join('');
+  const pl=await exec('cat /data/adb/muse-ports.conf 2>/dev/null');
+  if(execBad(pl))document.getElementById('portlist').textContent='自定义转发读取失败，点刷新当前页重试';
+  else document.getElementById('portlist').textContent=pl.trim()?('自定义转发:\n'+pl.trim()):'';
+  PORTCFG_LOADED=true;
+ }finally{
+  PORTCFG_LOADING=false;
+  ['saveswitchbtn','addportbtn'].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=!PORTCFG_LOADED;});
+ }
+}
+async function saveSwitch(){
+ const btn=document.getElementById('saveswitchbtn'),msg=document.getElementById('switchmsg');
+ if(SAVE_BUSY){msg.style.color='#fbbf24';msg.textContent='正在保存，别重复点';return;}
+ if(!AUTHED||!PORTCFG_LOADED||btn.disabled)return;
+ const boxes=DEFS.map(d=>document.querySelector('.swck[value="'+d[0]+'"]'));
+ if(boxes.some(b=>!b)){msg.style.color='#fbbf24';msg.textContent='配置还没加载完，请稍等再保存';return;}
+ SAVE_BUSY=true;btn.disabled=true;
+ try{
+  const enabled=DEFS.filter((d,i)=>boxes[i].checked);
+  const customR=await exec('cat /data/adb/muse-ports.conf 2>/dev/null',8000);
+  const scanR=await exec('cat /data/adb/muse-scan-ports.conf 2>/dev/null',8000);
+  const conf=parseConf(await exec('cat /data/adb/muse-server.conf 2>/dev/null',8000));
+  if(execBad(customR)||execBad(scanR)){msg.style.color='#f87171';msg.textContent='❌ 读取现有转发失败，没保存，请重试';return;}
+  const otherRows=(customR+'\n'+scanR).trim().split('\n').filter(Boolean).map(x=>x.trim().split(/\s+/));
+  const conflicts=[],seenRemote={};
+  for(const d of enabled){
+   const remote=+(PORTCFG_REMOTES[d[0]]||d[3]);
+   if(conf&&+conf.port===remote)conflicts.push('「'+d[1]+'」服务器端口 '+remote+' 和隧道服务本身撞了');
+   else if(seenRemote[remote])conflicts.push('「'+d[1]+'」和「'+seenRemote[remote]+'」都要用服务器端口 '+remote);
+   else{
+    const hit=otherRows.find(x=>+x[2]===remote);
+    const hitLocal=otherRows.find(x=>+x[1]===d[2]);
+    if(hit)conflicts.push('「'+d[1]+'」服务器端口 '+remote+' 已被自定义/扫描转发（手机 '+hit[1]+'）占用');
+    else if(hitLocal)conflicts.push('「'+d[1]+'」手机端口 '+d[2]+' 已被自定义/扫描转发占用');
+   }
+   seenRemote[remote]=d[1];
+  }
+  if(conflicts.length){msg.style.color='#f87171';msg.textContent='❌ 没保存，端口冲突：'+conflicts.join('；')+'。先改掉占用的端口再开';return;}
+  const expected=DEFS.map((d,i)=>d[0]+' '+(boxes[i].checked?'1':'0')).join('\n')+'\n';
+  const w=await saveConfAtomic('/data/adb/muse-switch.conf',expected);
+  if(!w.ok){msg.style.color='#f87171';msg.textContent=saveFailText(w);return;}
+  msg.style.color=w.genConflict?'#fbbf24':'#4ade80';msg.textContent='✅ 开关已保存，隧道重启中'+genConflictSuffix(w);setTimeout(load,2000);
+ }finally{SAVE_BUSY=false;btn.disabled=!PORTCFG_LOADED;}
+}
+let LIVE=false,LIVE_GEN=0,SHOT_TIMER=null,SHOT_CHAIN=Promise.resolve();
+function shotMsg(t){const el=document.getElementById('shotmsg');if(el)el.textContent=t||'';}
+// gen 是画面代次：收回画面/停实时/切页会让代次+1，旧截图回来时发现代次变了就丢弃，
+// 不复活、不误杀新一轮实时画面。截图请求排队串行，点按/按键的刷新和实时循环不会互相顶掉。
+async function shotOnce(gen){
+ const g=(gen==null?LIVE_GEN:gen);
+ if(g!==LIVE_GEN)return 'stale';
+ const img=document.getElementById('shotimg');
+ const r=await exec('screencap -p /data/local/tmp/muse-shot.png && base64 /data/local/tmp/muse-shot.png',30000);
+ if(g!==LIVE_GEN)return 'stale';
+ const b64txt=execBad(r)?'':r.replace(/\s/g,'');
+ // PNG 文件头校验 + 真解码成功才算截图成功，破图不报成功、不显示
+ if(b64txt.length<=100||!b64txt.startsWith('iVBORw0KGgo')){shotMsg('❌ 截图失败（没拿到完整图片），重试');return 'fail';}
+ const url='data:image/png;base64,'+b64txt;
+ // 直接解码到显示图上，不再先探针解一遍再显示解一遍，实时帧率更高
+ const decoded=await new Promise(res=>{
+  let done=false;const fin=v=>{if(done)return;done=true;res(v);};
+  img.onload=()=>fin(img.naturalWidth>0&&img.naturalHeight>0);
+  img.onerror=()=>fin(false);
+  setTimeout(()=>fin(false),5000);
+  img.src=url;
+ });
+ if(g!==LIVE_GEN)return 'stale';
+ if(!decoded){shotMsg('❌ 截图图片损坏，没显示，重试');return 'fail';}
+ img.style.display='block';
+ document.getElementById('shotclose').style.display='block';shotMsg('');
+ return 'ok';
+}
+function shot(gen){
+ const run=()=>shotOnce(gen);
+ const p=SHOT_CHAIN.then(run,run);
+ SHOT_CHAIN=p.then(()=>{},()=>{});
+ return p;
+}
+function stopLive(){
+ LIVE=false;LIVE_GEN++;
+ const lb=document.getElementById('livebar');if(lb)lb.style.display='none';
+ if(SHOT_TIMER){clearTimeout(SHOT_TIMER);SHOT_TIMER=null;}
+ const b=document.getElementById('livebtn');if(b)b.textContent='实时画面';
+ const img=document.getElementById('shotimg');if(img){img.style.display='none';img.removeAttribute('src');}
+ const c=document.getElementById('shotclose');if(c)c.style.display='none';
+}
+async function liveShot(){
+ if(LIVE){stopLive();shotMsg('');return;}
+ LIVE=true;const gen=++LIVE_GEN;
+ document.getElementById('livebtn').textContent='停止实时';shotMsg('');
+ const lb=document.getElementById('livebar');if(lb)lb.style.display='flex';
+ let frames=0;const t0=Date.now();
+ while(LIVE&&gen===LIVE_GEN){
+  const ok=await shot(gen);
+  if(ok==='ok'){frames++;const el=document.getElementById('livefps');if(el)el.textContent=(frames/((Date.now()-t0)/1000)).toFixed(1)+' 帧/秒';}
+  if(!LIVE||gen!==LIVE_GEN||ok==='stale')break;
+  if(ok!=='ok'){stopLive();shotMsg('❌ 截图失败，实时画面已停止，点「截图」重试');break;}
+  await new Promise(r=>setTimeout(r,250));
+ }
+}
+function refreshShotLater(gen){
+ if(SHOT_TIMER)clearTimeout(SHOT_TIMER);
+ SHOT_TIMER=setTimeout(()=>{SHOT_TIMER=null;
+  const img=document.getElementById('shotimg');
+  if(gen===LIVE_GEN&&(LIVE||(img&&img.style.display!=='none')))shot(gen);},600);
+}
+async function tapShot(e){
+ const gen=LIVE_GEN,img=e.target,rect=img.getBoundingClientRect();
+ // 按截图实际像素宽高换算：横屏截图宽高已交换，坐标才不会错位
+ const nw=img.naturalWidth,nh=img.naturalHeight;
+ if(!nw||!nh||!rect.width||!rect.height){shotMsg('❌ 画面还没加载好，没点按');return;}
+ const x=Math.max(0,Math.min(nw-1,Math.round((e.clientX-rect.left)/rect.width*nw)));
+ const y=Math.max(0,Math.min(nh-1,Math.round((e.clientY-rect.top)/rect.height*nh)));
+ if(gen!==LIVE_GEN)return;
+ const r=await execOk('input tap '+x+' '+y);
+ if(gen!==LIVE_GEN)return;
+ if(!r.ok){shotMsg('❌ 点按失败'+errSnippet(r));return;}
+ refreshShotLater(gen);
+}
+async function key(k){
+ const gen=LIVE_GEN,img=document.getElementById('shotimg');
+ const wasVisible=LIVE||(img&&img.style.display!=='none');
+ const r=await execOk('input keyevent '+k);
+ if(gen!==LIVE_GEN)return;
+ if(!r.ok){shotMsg('❌ 按键失败'+errSnippet(r));return;}
+ if(wasVisible)refreshShotLater(gen);
+}
+
+async function fillUninstall(){
+ const el=document.getElementById('unsrv');if(!el||el.value)return;
+ const conf=parseConf(await exec('cat /data/adb/muse-server.conf 2>/dev/null',5000));
+ if(conf&&!el.value)el.value=conf.server;}
+async function changeServer(){
+ if(BUSY||!AUTHED)return;
+ const msg=document.getElementById('changesrvmsg');
+ const bg=await existingRunning('/data/adb/muse-uninstall.status',90);
+ if(bg.running){msg.style.color='#fbbf24';msg.textContent='⚠️ 上一次卸载还在后台跑，等它出最终结果再换服务器，别并发操作';return;}
+ if(!confirm('确定换服务器吗？\n\n会清掉手机里的认证和隧道密钥，隧道立刻断开，然后回四步向导重新认证。\n旧服务器上的隧道服务不会停（要停用下面「卸载服务器」），端口开关和转发设置保留。'))return;
+ setBusy(true,['changesrvbtn','uninstallbtn']);
+ msg.style.color='#9fb0d0';msg.textContent='正在清除手机认证…';
+ try{
+  const placeholder='serverAddr = "127.0.0.1"\nserverPort = 7000\nloginFailExit = false\nauth.method = "token"\nauth.token = ""\n';
+  const w=await writeFileAtomic('/data/adb/modules/muse-phone/frpc.toml',placeholder);
+  const r=w.ok?await execOk("chmod 600 /data/adb/modules/muse-phone/frpc.toml && rm -f /data/adb/muse-root.enabled /data/adb/muse-server.conf /data/adb/muse-server-info.conf /data/adb/muse-deploy.status /data/adb/muse-deploy.log /data/adb/muse-deploy.out /data/adb/muse-login.status /data/adb/muse-login.log /data/adb/tunnel.stop /data/adb/.muse-token.* /data/adb/.muse-deploy-rc.* /data/adb/.muse-deploy-ok.* && grep -Fqx 'auth.token = \"\"' /data/adb/modules/muse-phone/frpc.toml && test ! -e /data/adb/muse-server.conf && { pkill frpc; true; }"):w;
+  if(!r.ok){msg.style.color='#f87171';msg.textContent='❌ 清除失败，认证还在原来的服务器上，请重试';return;}
+  AUTHED=false;SSH_OK=false;DEPLOYED=false;CRED=null;SERVER_INFO='';stopLive();
+  msg.style.color='#4ade80';msg.textContent='✅ 已清除，正在回认证向导…';
+  setTimeout(()=>location.reload(),1200);
+ }finally{setBusy(false,['changesrvbtn','uninstallbtn']);}
+}
+async function uninstallServer(){
+ if(BUSY||!AUTHED)return;
+ const srv=document.getElementById('unsrv').value.trim(),port=document.getElementById('unsshport').value.trim()||'22',user=document.getElementById('unuser').value.trim()||'root',pass=document.getElementById('unpass').value;
+ const msg=document.getElementById('uninstallmsg');
+ if(!srv||!pass){msg.style.color='#fbbf24';msg.textContent='服务器地址和 服务器密码都要填';return;}
+ if(!validHost(srv)){msg.style.color='#fbbf24';msg.textContent='服务器地址不合法：只填 IP 或域名，不能有空格和特殊符号';return;}
+ if(!validUser(user)){msg.style.color='#fbbf24';msg.textContent='用户名不合法：只认字母数字和 _ . -，不能以 - 开头';return;}
+ if(!/^\d+$/.test(port)||+port<1||+port>65535){msg.style.color='#fbbf24';msg.textContent='登录端口填 1-65535';return;}
+ if(!confirm('确定卸载服务器 '+srv+' 上的隧道服务吗？\n\n会停掉 隧道服务，删掉它的服务和配置，并清除手机里的认证信息。隧道会立刻断开。'))return;
+ if(!confirm('再确认一次：真的卸载吗？\n\n卸完想再用，要重新走四步认证重新部署。'))return;
+ const btn=document.getElementById('uninstallbtn');
+ setBusy(true,['unsrv','unsshport','unuser','unpass','uninstallbtn','changesrvbtn']);
+ btn.textContent='卸载中…';
+ msg.style.color='#9fb0d0';msg.textContent='正在 登录服务器卸载，请稍等…';
+ document.getElementById('uninstalllog').textContent='';
+ let r='';
+ try{
+  // 上一次卸载还在后台跑（RUNNING）就等它最终结果，不重复启动；
+  // RUNNING 不是最终结果，绝不能当失败/成功提前判定。
+  const prev=await existingRunning('/data/adb/muse-uninstall.status',90);
+  if(prev.running){msg.textContent='上一次卸载还在后台跑，等它最终结果（不重复启动）…';}
+  else{
+   // 已认证地址随第 5 参数传给 uninstall.sh 核对目标，填错地址不会删别的机器
+   const authedConf=parseConf(await exec('cat /data/adb/muse-server.conf 2>/dev/null',5000));
+   const authedHost=authedConf?authedConf.server:'';
+   if(!authedHost)r='NO_AUTHED_HOST';
+   else{
+    // 密码不进进程参数：writePassFile 写 600 文件 /data/adb/.muse-ssh-pass（b64: 前缀），
+    // 第 4 参数传 ''，第 5 参数传 b64(已认证地址)；uninstall.sh 读完立即删密码文件。
+    const pw=await writePassFile(pass);
+    const started=pw.ok?await exec("rm -f /data/adb/muse-uninstall.status /data/adb/muse-uninstall.log; [ -f /data/adb/modules/muse-phone/uninstall.sh ] || { echo START_FAIL; exit 0; }; nohup sh /data/adb/modules/muse-phone/uninstall.sh '"+b64(srv)+"' '"+b64(port)+"' '"+b64(user)+"' '' '"+b64(authedHost)+"' >/dev/null 2>&1 & pid=$!; sleep 1; if kill -0 $pid 2>/dev/null || [ -f /data/adb/muse-uninstall.status ]; then echo started; else echo START_FAIL; fi",10000):'';
+    if(!started.includes('started')){r='START_FAIL';await exec('rm -f /data/adb/.muse-ssh-pass',5000);}
+   }
+  }
+  if(!r){
+   for(let i=0;i<90;i++){await new Promise(res=>setTimeout(res,1000));
+    const st=(await exec('cat /data/adb/muse-uninstall.status 2>/dev/null',5000)).trim();
+    // UNINSTALL_NOT_MANAGED 是终态（目标没有本模块标记、已拒绝），立刻报，不一直等到超时
+    if(['UNINSTALL_OK','UNINSTALL_FAIL','UNINSTALL_TIMEOUT','UNINSTALL_NOT_MANAGED'].includes(st)){r=st;break;}}
+   if(!r){r='__TIMEOUT__';}
+  }
+ }finally{setBusy(false,['unsrv','unsshport','unuser','unpass','uninstallbtn','changesrvbtn']);btn.textContent='卸载服务器端并清除认证';document.getElementById('unpass').value='';}
+ if(r==='UNINSTALL_OK'){
+  const conf=parseConf(await exec('cat /data/adb/muse-server.conf 2>/dev/null',5000));
+  if(conf){msg.style.color='#f87171';msg.textContent='⚠️ 服务器端已卸载，但手机认证还在。再点一次卸载重试清除，或用上面「换服务器」清掉';return;}
+  msg.style.color='#4ade80';msg.textContent='✅ 服务器端已卸载，手机认证已清除。正在回到认证向导…';
+  AUTHED=false;SSH_OK=false;DEPLOYED=false;CRED=null;SERVER_INFO='';stopLive();
+  setTimeout(()=>location.reload(),1500);
+ }else{
+  msg.style.color='#f87171';
+  msg.textContent=r==='NO_AUTHED_HOST'?'❌ 没读到已认证的服务器地址，为防删错机器没启动卸载，手机认证未清除。点刷新确认认证状态后重试':r==='UNINSTALL_NOT_MANAGED'?'❌ 已拒绝卸载：这台服务器上没有本模块的部署标记（不是本模块装的，或与已认证服务器对不上），什么都没删，手机认证未清除。核对服务器地址；确认是旧服务器残留的话，用上面「换服务器」只清手机认证':r==='START_FAIL'?'❌ 卸载程序没启动起来（执行通道没响应或脚本不存在），手机认证未清除，请重试':r==='UNINSTALL_TIMEOUT'?'❌ 卸载超时：多半是手机代理拦截了服务器登录，把服务器 IP 加直连、或开飞行模式重连换出口后重试。手机认证未清除':r==='__TIMEOUT__'?'❌ 等了 90 秒没等到最终结果，后台可能还在卸载，结果还没确认。先别重复点，等一会儿再点会接着等上一次结果':'❌ 卸载失败，手机认证未清除，看下面日志';
+  const lg=await exec('tail -15 /data/adb/muse-uninstall.log 2>/dev/null');
+  document.getElementById('uninstalllog').textContent=execBad(lg)?'':lg;}}
+
+/* v4.5 theme settings */
+const THEME_ACCENTS=[['#6366f1','#0ea5e9','#a855f7'],['#0ea5e9','#22d3ee','#6366f1'],['#22c55e','#84cc16','#14b8a6'],['#f59e0b','#f97316','#ef4444'],['#ec4899','#f472b6','#a855f7'],['#14b8a6','#2dd4bf','#0ea5e9']];
+let THEME={style:'miuix',black:false,monet:false,blur:true,accent:0};
+try{const t=JSON.parse(localStorage.getItem('muse-theme')||'{}');if(t&&typeof t==='object')THEME={...THEME,...t};}catch(e){}
+function applyTheme(){
+ document.body.classList.toggle('style-material3',THEME.style==='material3');
+ document.body.classList.toggle('style-miuix',THEME.style!=='material3');
+ document.body.classList.toggle('pureblack',!!THEME.black);
+ document.body.classList.toggle('monet',!!THEME.monet);
+ document.body.classList.toggle('noblur',!THEME.blur);
+ const a=THEME_ACCENTS[Math.min(Math.max(+THEME.accent||0,0),THEME_ACCENTS.length-1)];
+ document.documentElement.style.setProperty('--accent',a[0]);
+ document.documentElement.style.setProperty('--accent2',a[1]);
+ document.documentElement.style.setProperty('--accent3',a[2]);
+ const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v;};
+ const chk=(id,v)=>{const el=document.getElementById(id);if(el)el.checked=!!v;};
+ set('theme-style',THEME.style==='material3'?'material3':'miuix');
+ chk('theme-black',THEME.black);chk('theme-monet',THEME.monet);chk('theme-blur',THEME.blur);
+ const box=document.getElementById('theme-accents');
+ if(box){box.innerHTML='';THEME_ACCENTS.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.className='accent-dot'+(i===+THEME.accent?' sel':'');b.style.background='linear-gradient(135deg,'+c[1]+','+c[0]+','+c[2]+')';b.title='强调色 '+(i+1);b.onclick=()=>setTheme('accent',i);box.appendChild(b);});}
+}
+function setTheme(k,v){THEME[k]=v;try{localStorage.setItem('muse-theme',JSON.stringify(THEME));}catch(e){}applyTheme();const m=document.getElementById('thememsg');if(m)m.textContent='✅ 已生效，下次打开自动恢复';}
+applyTheme();
+checkAuth();setInterval(()=>{if(!AUTHED)return;if(CUR_TAB===0)load();else if(CUR_TAB===1)loadAdb();else if(CUR_TAB===4)loadLog();},5000);
+</script></body></html>

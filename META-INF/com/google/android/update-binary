@@ -1,0 +1,10 @@
+#!/sbin/sh
+umask 022
+OUTFD=$2
+ZIPFILE=$3
+mount /data 2>/dev/null
+[ -f /data/adb/magisk/util_functions.sh ] || { echo "! Magisk not found"; exit 1; }
+. /data/adb/magisk/util_functions.sh
+[ $MAGISK_VER_CODE -lt 20400 ] && { echo "! Magisk v20.4+ required"; exit 1; }
+install_module
+exit 0
