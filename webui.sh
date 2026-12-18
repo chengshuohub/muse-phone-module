@@ -1,7 +1,7 @@
 #!/system/bin/sh
-# 浏览器打开界面：本地网页服务（只绑 127.0.0.1）+ 随机链接（2 小时有效）
+# 浏览器打开界面：本地网页服务（仅绑定 127.0.0.1）+ 随机链接（2 小时有效）
 # 界面命令走 cgi-bin/exec（webui-cgi.sh），校验随机链接后才以 root 执行；
-# 别的手机应用连得上本机端口也拿不到链接，执行不了。每次点执行换新链接，旧链接作废。
+# 请勿的设备应用连得上本机端口也拿不到链接，执行不了。每次点击执行换新链接，旧链接作废。
 MODDIR=${0%/*}
 [ -f "$MODDIR/webroot/index.html" ] || MODDIR=/data/adb/modules/muse-phone
 BASE=/data/adb/muse-webui
@@ -17,7 +17,7 @@ for b in /data/adb/ksu/bin/busybox /data/adb/magisk/busybox /data/adb/ap/bin/bus
   if [ -x "$_p" ] && "$_p" --list 2>/dev/null | grep -qx httpd; then BB=$_p; break; fi
 done
 if [ -z "$BB" ]; then
-  echo "❌ 没找到带网页服务的 busybox，浏览器打开失败。请点模块的「打开」进界面。"
+  echo "❌ 未找到带网页服务的 busybox，浏览器打开失败。请点击模块的「打开」进界面。"
   exit 1
 fi
 if [ ! -f "$MODDIR/webroot/index.html" ] || [ ! -f "$MODDIR/webui-cgi.sh" ]; then
@@ -32,7 +32,7 @@ cp "$MODDIR/webui-cgi.sh" "$WWW/cgi-bin/exec" 2>/dev/null
 chmod 644 "$WWW/index.html" 2>/dev/null
 chmod 755 "$WWW/cgi-bin/exec" 2>/dev/null
 if [ ! -s "$WWW/index.html" ] || [ ! -x "$WWW/cgi-bin/exec" ]; then
-  echo "❌ 界面文件准备失败，浏览器打开失败。请点模块的「打开」进界面。"
+  echo "❌ 界面文件准备失败，浏览器打开失败。请点击模块的「打开」进界面。"
   exit 1
 fi
 
@@ -40,18 +40,18 @@ fi
 TOKEN=$(head -c 16 /dev/urandom 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \n')
 case "$TOKEN" in *[!0-9a-f]*|'') TOKEN="";; esac
 if [ "${#TOKEN}" != 32 ]; then
-  echo "❌ 随机链接生成失败，浏览器打开失败。请点模块的「打开」进界面。"
+  echo "❌ 随机链接生成失败，浏览器打开失败。请点击模块的「打开」进界面。"
   exit 1
 fi
 umask 077
 printf '%s\n' "$TOKEN" > "$TOKEN_FILE.tmp.$$" 2>/dev/null && mv "$TOKEN_FILE.tmp.$$" "$TOKEN_FILE" 2>/dev/null
 chmod 600 "$TOKEN_FILE" 2>/dev/null
 if [ "$(cat "$TOKEN_FILE" 2>/dev/null)" != "$TOKEN" ]; then
-  echo "❌ 随机链接保存失败，浏览器打开失败。请点模块的「打开」进界面。"
+  echo "❌ 随机链接保存失败，浏览器打开失败。请点击模块的「打开」进界面。"
   exit 1
 fi
 
-# 停掉上一次的网页服务（只杀自己记的、命令行对得上的进程，不误杀别人）
+# 停止上一次的网页服务（只杀自己记的、命令行对得上的进程，不误杀他人）
 _oldpid=$(cat "$PID_FILE" 2>/dev/null)
 case "$_oldpid" in ''|*[!0-9]*) _oldpid="";; esac
 if [ -n "$_oldpid" ] && [ -d "/proc/$_oldpid" ]; then
@@ -64,7 +64,7 @@ if [ -n "$_oldpid" ] && [ -d "/proc/$_oldpid" ]; then
 fi
 rm -f "$PID_FILE"
 
-# 起服务并实测能打开界面才拉浏览器，不报假成功；端口被占就换下一个
+# 启动服务并实测能打开界面才拉浏览器，不会误报成功；端口被占就更换为下一个
 PORT=""
 for p in 18765 18766 18767 18768 18769; do
   nohup "$BB" httpd -f -p "127.0.0.1:$p" -h "$WWW" >/dev/null 2>&1 &
@@ -79,7 +79,7 @@ for p in 18765 18766 18767 18768 18769; do
   kill "$_pid" 2>/dev/null
 done
 if [ -z "$PORT" ]; then
-  echo "❌ 本地网页服务启动失败（端口被占或被拦截），浏览器打开失败。请点模块的「打开」进界面。"
+  echo "❌ 本地网页服务启动失败（端口被占或被拦截），浏览器打开失败。请点击模块的「打开」进界面。"
   exit 1
 fi
 
@@ -88,9 +88,9 @@ _out=$(am start --user 0 -a android.intent.action.VIEW -d "$URL" 2>&1)
 _rc=$?
 case "$_out" in *Error*|*error*) _rc=1;; esac
 if [ "$_rc" = 0 ]; then
-  echo "✅ 界面已在浏览器打开（链接 2 小时有效，过期重新点执行）"
+  echo "✅ 界面已在浏览器打开（链接 2 小时有效，过期重新点击执行）"
 else
   echo "⚠️ 网页服务已启动，但自动打开浏览器失败。手动在浏览器打开："
   echo "$URL"
-  echo "（链接只在本机有效、2 小时过期，别发给别人）"
+  echo "（链接仅在本机有效、2 小时过期，请勿发送给他人）"
 fi

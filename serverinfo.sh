@@ -1,12 +1,12 @@
 #!/system/bin/sh
-# 服务器厂商/地区识别：参数 base64(主机)，不传则读已保存配置
+# 服务器厂商/地区识请勿：参数 base64(主机)，不传则读已保存配置
 # 输出一行：厂商 · 城市 · 国家；查不到只输出 IP/主机
-# https 接口优先，http 只作最后兜底；成功缓存 7 天，失败只缓存 1 小时
+# https 接口优先，http 只作最后保障机制；成功缓存 7 天，失败只缓存 1 小时
 dec(){ echo "$1" | base64 -d 2>/dev/null; }
 HOST=$(dec "$1" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
 [ -z "$HOST" ] && HOST=$(grep '^server=' /data/adb/muse-server.conf 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
 [ -z "$HOST" ] && { echo "未配置"; exit 0; }
-# 地址校验：防 ping/curl 参数注入（以 - 开头会被当选项）；只认 IPv4 / IPv6 / 域名
+# 地址校验：防 ping/curl 参数注入（以 - 开头将被当选项）；仅接受 IPv4 / IPv6 / 域名
 valid_host() {
   [ ${#1} -ge 1 ] && [ ${#1} -le 253 ] || return 1
   case "$1" in ''|.*|*.|*..*|*[!A-Za-z0-9.:-]*) return 1 ;; esac
@@ -29,7 +29,7 @@ valid_host() {
 }
 
 # 地址校验：防 ping/curl 参数注入，非法地址不查
-valid_host "$HOST" || { echo "地址不合法"; exit 0; }
+valid_host "$HOST" || { echo "地址无效"; exit 0; }
 CACHE=/data/adb/muse-server-info.conf
 NOW=$(date +%s)
 # 缓存：同主机，成功 7 天 / 失败 1 小时内直接用
@@ -88,7 +88,7 @@ if [ -z "$INFO" ]; then
     join_info "$(field "$R" org)" "$(field "$R" city)" "$(field "$R" country_name)"
   fi
 fi
-# 最后兜底 ip-api（只有 http 版）
+# 最后保障机制 ip-api（仅有 http 版）
 if [ -z "$INFO" ]; then
   R=$(fetch "http://ip-api.com/json/$IP?fields=status,country,city,isp,org&lang=zh-CN")
   if echo "$R" | grep -q '"status":"success"'; then
@@ -111,7 +111,7 @@ if [ -n "$INFO" ]; then
   write_cache 1 "$INFO"
   echo "$INFO"
 else
-  # 失败只缓存 1 小时，避免网络恢复后还长期显示裸 IP
+  # 失败只缓存 1 小时，避免网络恢复后仍长期显示裸 IP
   write_cache 0 "$IP"
   echo "$IP"
 fi

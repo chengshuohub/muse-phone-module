@@ -1,13 +1,13 @@
 #!/system/bin/sh
-# 扫描手机正在监听的 TCP/UDP 端口
+# 扫描设备正在监听的 TCP/UDP 端口
 # 输出每行: proto|port|addr|proc|pid|scope|scope_label|saved
 #   scope: loopback|lan|wildcard|public|ipv6-loopback|ipv6-lan|ipv6-wildcard|ipv6
 #   scope_label: 本机|局域网|全网|公网地址|IPv6本机|IPv6局域网|IPv6全网|IPv6
-#   saved: 1=已在扫描转发配置里勾选 0=未勾选 unknown=保存配置读不到（界面别清空勾选）
+#   saved: 1=已在扫描转发配置中勾选 0=未勾选 unknown=保存配置无法读取（界面请勿清空勾选）
 # 同一端口监听在多个地址（127.0.0.1 / 局域网 IP / [::] 等）时每个地址一行，
-# 不合并、不丢地址，界面按 proto+port 分组时能看到全部监听范围。
-# 优先 ss（带进程），没有再退回 netstat（TCP+UDP）。
-# ss/netstat 都跑不了时 stderr 报错并退出 1，和「扫到了但没有监听」区分开。
+# 不合并、不丢地址，界面按 proto+port 分组时可查看全部监听范围。
+# 优先 ss（带进程），无再退回 netstat（TCP+UDP）。
+# ss/netstat 都跑不了时 stderr 报错并退出 1，和「扫到了但无监听」区分开。
 
 SCANCONF=/data/adb/muse-scan-ports.conf
 SAVED_PORTS=""
@@ -20,7 +20,7 @@ if [ -f "$SCANCONF" ]; then
     done < "$SCANCONF"
   else
     SAVED_UNKNOWN=1
-    echo "scan: 已保存的扫描转发配置读不到，saved 标记为 unknown" >&2
+    echo "scan: 已保存的扫描转发配置无法读取，saved 标记为 unknown" >&2
   fi
 fi
 
@@ -67,7 +67,7 @@ if [ "$scan_ok" != 1 ] && command -v netstat >/dev/null 2>&1; then
   fi
 fi
 if [ "$scan_ok" != 1 ]; then
-  echo "scan: ss 和 netstat 都用不了，扫描失败（不是没有监听端口）" >&2
+  echo "scan: ss 和 netstat 均无法使用，扫描失败（不是无监听端口）" >&2
   exit 1
 fi
 [ -z "$raw" ] && exit 0

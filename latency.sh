@@ -1,6 +1,6 @@
 #!/system/bin/sh
-# 隧道延迟测量：测手机到当前连接目标（中转域名或直连服务器）的往返延迟。
-# 输出 latency_ms=<整数|空> method=ping|tcp host=<目标> ；测不到 latency_ms 为空，不编数字。
+# 隧道延迟测量：测设备到当前连接目标（中转域名或直连服务器）的往返延迟。
+# 输出 latency_ms=<整数|空> method=ping|tcp host=<目标> ；无法测量 latency_ms 为空，不编数字。
 trim(){ printf '%s' "$1" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
 val(){ trim "$(grep "^$2=" "$1" 2>/dev/null | head -n 1 | cut -d= -f2-)"; }
 HOST=""; PORT=""
@@ -23,7 +23,7 @@ if [ -n "$AVG" ]; then
   MS=$(printf '%s' "$AVG" | awk '{printf "%d", $1+0.5}')
   echo "latency_ms=$MS"; echo "method=ping"; echo "host=$HOST"; exit 0
 fi
-# 2) ping 不通（Cloudflare 常拦 ICMP）改测 TCP 连接耗时
+# 2) ping 无法连通（Cloudflare 常拦 ICMP）改测 TCP 连接耗时
 now_ms(){ _n=$(date +%s%N 2>/dev/null); case "$_n" in *N*|'') echo $(( $(date +%s) * 1000 ));; *) echo $(( _n / 1000000 ));; esac; }
 BB=""
 for b in /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do [ -x "$b" ] && BB="$b" && break; done

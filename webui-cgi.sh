@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# 浏览器界面的命令通道：只认本机 + 随机链接（2 小时有效），校验过才以 root 执行。
+# 浏览器界面的命令通道：仅接受本机 + 随机链接（2 小时有效），校验过才以 root 执行。
 # 请求体是 base64 的命令；回包三行：退出码 / base64(输出) / base64(错误)。
 BASE=/data/adb/muse-webui
 TOKEN_FILE=$BASE/token
@@ -17,20 +17,20 @@ case "$QUERY_STRING" in
   t=*) _tok=${QUERY_STRING#t=}; _tok=${_tok%%&*};;
 esac
 _saved=$(cat "$TOKEN_FILE" 2>/dev/null)
-[ -n "$_saved" ] && [ "$_tok" = "$_saved" ] || fail 403 '链接无效，重新点模块的「执行」'
+[ -n "$_saved" ] && [ "$_tok" = "$_saved" ] || fail 403 '链接无效，重新点击模块的「执行」'
 
 _mtime=$(stat -c %Y "$TOKEN_FILE" 2>/dev/null)
 case "$_mtime" in ''|*[!0-9]*) _mtime=$(date -r "$TOKEN_FILE" +%s 2>/dev/null);; esac
 _now=$(date +%s 2>/dev/null)
-case "$_mtime" in ''|*[!0-9]*) fail 403 '链接状态读不到，重新点模块的「执行」';; esac
-case "$_now" in ''|*[!0-9]*) fail 500 '手机时间读不到';; esac
+case "$_mtime" in ''|*[!0-9]*) fail 403 '链接状态无法读取，重新点击模块的「执行」';; esac
+case "$_now" in ''|*[!0-9]*) fail 500 '设备时间无法读取';; esac
 _age=$((_now - _mtime))
 if [ "$_age" -lt 0 ] || [ "$_age" -gt 7200 ]; then
-  fail 403 '链接已过期，重新点模块的「执行」'
+  fail 403 '链接已过期，重新点击模块的「执行」'
 fi
 
 _len=$CONTENT_LENGTH
-case "$_len" in ''|*[!0-9]*) fail 400 '请求长度不对';; esac
+case "$_len" in ''|*[!0-9]*) fail 400 '请求长度不正确';; esac
 if [ "$_len" -lt 1 ] || [ "$_len" -gt 1048576 ]; then
   fail 413 '命令太长'
 fi

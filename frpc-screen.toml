@@ -1,0 +1,12 @@
+serverAddr = "127.0.0.1"
+serverPort = 17001
+loginFailExit = false
+auth.method = "token"
+auth.token = ""
+transport.tcpMux = true
+transport.tcpMuxKeepaliveInterval = 10
+transport.heartbeatInterval = 10
+transport.heartbeatTimeout = 30
+transport.dialServerTimeout = 10
+transport.dialServerKeepalive = 15
+transport.poolCount = 5

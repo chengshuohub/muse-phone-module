@@ -1,6 +1,6 @@
 id=muse-phone
 name=Muse 手机助手（通用版）
-version=v1.0
-versionCode=100
+version=v1.3
+versionCode=130
 author=Muse
-description=让 Muse 操作这台手机 · ⚪ 未启动
+description=供 Muse 远程操作本设备 · ⚪ 未启动
