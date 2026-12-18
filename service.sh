@@ -157,6 +157,12 @@ write_tunnel_status() {
     echo $(( $(reconnect_count) + 1 )) > /data/adb/muse-reconnect.count 2>/dev/null
     disc_notify
   fi
+  _last_success=$(grep '^last_success=' "$TUNNEL_STATUS" 2>/dev/null | head -n 1 | cut -d= -f2-)
+  _last_disconnect=$(grep '^last_disconnect=' "$TUNNEL_STATUS" 2>/dev/null | head -n 1 | cut -d= -f2-)
+  case "$_last_success" in ''|*[!0-9]*) _last_success="";; esac
+  case "$_last_disconnect" in ''|*[!0-9]*) _last_disconnect="";; esac
+  [ "$_state" = connected ] && _last_success=$(now_s)
+  if [ "$_old_state" = connected ] && [ "$_state" != connected ]; then _last_disconnect=$(now_s); fi
   _wifi=no; wifi_ok && _wifi=ok
   _conflicts=$(grep '^conflict_count=' /data/adb/muse-gen.status 2>/dev/null | head -n 1 | cut -d= -f2-)
   case "$_conflicts" in ''|*[!0-9]*) _conflicts=0;; esac
@@ -173,6 +179,8 @@ write_tunnel_status() {
     echo "conflict_count=$_conflicts"
     echo "reconnects=$(reconnect_count)"
     echo "since=$_since"
+    echo "last_success=$_last_success"
+    echo "last_disconnect=$_last_disconnect"
     echo "updated=$(now_s)"
   } > "$_tmp" 2>/dev/null && mv "$_tmp" "$TUNNEL_STATUS" 2>/dev/null
   rm -f "$_tmp"
@@ -391,13 +399,26 @@ supervisor_alive() {
   [ -z "$SUP_WATCH" ] && return 0
   kill -0 "$SUP_WATCH" 2>/dev/null
 }
-established_ok() { # $1=frpc pid
+established_ok() { # $1=frpc pid；仅认该进程自身已建立的连接
   _sport=$(peer_port)
   if ss -tnp state established 2>/dev/null | grep "pid=$1," | grep -qE ":$_sport( |$)"; then
     return 0
   fi
-  # ss 不带进程信息时退回看对端端口（配合认证成功日志一起判，不单独作为判定依据）
-  ss -tn state established 2>/dev/null | awk '{print $5}' | grep -qE ":$_sport$"
+  # ss 无进程信息时，核对 frpc 进程文件描述符的 socket inode 与
+  # /proc/net/tcp 中已建立连接的远端端口。不得以任意应用的 443 连接
+  # 作为隧道已连接依据，代理节点连接会造成误判。
+  _hex=$(printf '%04X' "$_sport" 2>/dev/null)
+  [ -n "$_hex" ] || return 1
+  _inodes=""
+  for _fd in /proc/"$1"/fd/*; do
+    _target=$(readlink "$_fd" 2>/dev/null)
+    case "$_target" in socket:\[\*\]) _inodes="$_inodes ${_target#socket:\[}"; _inodes=${_inodes%\]};; esac
+  done
+  [ -n "$_inodes" ] || return 1
+  awk -v hex="$_hex" -v inodes="$_inodes" '
+    BEGIN { n=split(inodes,a," "); for(i=1;i<=n;i++) want[a[i]]=1 }
+    NR>1 && $4=="01" { split($3,r,":"); if (r[2]==hex && ($10 in want)) found=1 }
+    END { exit(found?0:1) }' /proc/net/tcp /proc/net/tcp6 2>/dev/null
 }
 auth_log_ok() { # $1=本次启动前日志行数偏移
   tail -n "+$1" "$TLOG" 2>/dev/null | \
@@ -1089,6 +1110,9 @@ print_status() {
   echo "relay_host=$(relay_conf_val host)"
   if wifi_ok; then echo "wifi=ok"; else echo "wifi=no"; fi
   echo "reconnects=$(reconnect_count)"
+  echo "since=$(grep '^since=' "$TUNNEL_STATUS" 2>/dev/null | head -n 1 | cut -d= -f2-)"
+  echo "last_success=$(grep '^last_success=' "$TUNNEL_STATUS" 2>/dev/null | head -n 1 | cut -d= -f2-)"
+  echo "last_disconnect=$(grep '^last_disconnect=' "$TUNNEL_STATUS" 2>/dev/null | head -n 1 | cut -d= -f2-)"
   echo "updated=$(now_s)"
 }
 
@@ -1134,6 +1158,18 @@ control_tunnel() {
       echo "old_pid=$_old_pid"
       echo "old_screen_pid=$_old_screen_pid"
       echo "net_mode=$(net_mode)"
+      ;;
+    config-restart)
+      # 配置变更专用重启：终止当前 frpc 并立即写入连接中状态，
+      # 守护进程按已重写的 frpc.toml 重新登录；不重置重连次数。
+      kill_all_frpc
+      sh "$MODDIR/screen.sh" stop >/dev/null 2>&1
+      write_tunnel_status connecting "配置已变更，正在按新配置重新连接服务器" ""
+      echo "result=config_restart_requested"
+      echo "old_pid=$_old_pid"
+      echo "old_screen_pid=$_old_screen_pid"
+      if relay_on; then echo "relay=cloudflare"; else echo "relay=direct"; fi
+      echo "relay_host=$(relay_conf_val host)"
       ;;
     wifi|all)
       atomic_write_file /data/adb/tunnel.net "$_action

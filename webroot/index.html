@@ -342,7 +342,7 @@ button{background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--
 <div id="hotmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px"></div></div>
 <div class="toolcat" id="cat-relay"><span class="tc-ic">☁️</span>中转 <small>连接频繁中断时经 Cloudflare 中转</small></div>
 <div class="card"><h2><span class="ic">☁️</span>Cloudflare 中转（可选）</h2>
-<p style="color:#94a3b8;font-size:13px;margin:0 0 12px;line-height:1.7">默认关闭，本设备直连您的服务器。开启后将改为经 Cloudflare 中转：本设备连接中转域名，再由 Cloudflare 转发至您的服务器。移动网络出口频繁变更、回程丢包导致隧道反复中断时，中转通常稳定性更高；代价为增加一跳、延迟略高。<br><b>开启前请先确认以下两项</b>，否则将无法连接：① 该域名已在 Cloudflare 开启代理（橙色云朵）并指向您的服务器；② 服务器隧道服务监听于 Cloudflare 支持的 HTTPS 端口（443 / 8443 / 2087 / 2096 / 2053 / 2083，部署时隧道端口应填写该端口），或服务器已运行 cloudflared 将域名转发至隧道服务。域名填写错误时，保存后将改为直连并明确提示，不会中断隧道。</p>
+<p style="color:#94a3b8;font-size:13px;margin:0 0 12px;line-height:1.7">默认关闭，本设备直连您的服务器。开启后将改为经 Cloudflare 中转：本设备连接中转域名，再由 Cloudflare 转发至您的服务器。移动网络出口频繁变更、回程丢包导致隧道反复中断时，中转通常稳定性更高；代价为增加一跳、延迟略高。<br><b>开启前请先确认以下两项</b>，否则将无法连接：① 该域名已在 Cloudflare 开启代理（橙色云朵）并指向您的服务器；② 服务器隧道服务监听于 Cloudflare 支持的 HTTPS 端口（443 / 8443 / 2087 / 2096 / 2053 / 2083，部署时隧道端口应填写该端口），或服务器已运行 cloudflared 将域名转发至隧道服务。域名填写错误时，保存后将改为直连并明确提示，不会中断隧道。<br><b>代理规则要求</b>：中转域名应在本设备代理规则中设置为直连，不得经已失效节点转发；否则中转连接将随该节点一并失败。保存后本页将依次显示保存、配置重写、重新连接与登录结果，未确认登录成功前不显示已连接。</p>
 <label class="row" style="cursor:pointer"><span>开启 Cloudflare 中转</span><input type="checkbox" id="relayck" style="width:24px;height:24px;flex:none"></label>
 <input id="relayhost" placeholder="中转域名，如 tunnel.example.com" style="margin:10px 0">
 <div class="grid" style="margin-bottom:10px"><label style="color:#94a3b8;font-size:13px">中转端口（默认 443）<input id="relayport" type="number" value="443" placeholder="默认端口 443" style="margin-top:6px"></label></div>
@@ -617,7 +617,9 @@ function stateLabel(st){return STATE_LABEL[st]||st;}
 // （stopped|waiting_wifi|unauthenticated|connecting|connected），不再靠进程/连接表猜；
 // muse-adb.status 报防火墙 blocked 原因，muse-gen.status 报冲突明细。
 async function tunnelStateDetail(){
- const tunR=await exec('cat /data/adb/muse-tunnel.status 2>/dev/null',5000);
+ // 现场判定优先：service.sh status 实时核对 frpc 进程、其自身连接与认证日志；
+ // 状态文件仅补充重连次数与时间，避免守护进程异常时旧文件误报已连接。
+ const tunR=await exec('sh /data/adb/modules/muse-phone/service.sh status 2>/dev/null; echo ---FILE---; cat /data/adb/muse-tunnel.status 2>/dev/null',8000);
  const adbR=await exec('cat /data/adb/muse-adb.status 2>/dev/null',5000);
  const genSt=await readGenStatus();
  const adb=parseStatusKV(adbR);
@@ -627,13 +629,15 @@ async function tunnelStateDetail(){
  const extra={adbBlocked:adbBlocked,adbDetail:adbDetail,genConflict:genConflict,
   genConflictText:genConflict?genConflictText(genSt):'',genDetail:genSt?genSt.detail:''};
  if(execBad(tunR))return Object.assign({state:'unknown',detail:'隧道状态文件无法读取（执行通道无响应）'},extra);
- const kv=parseStatusKV(tunR);
+ const parts=String(tunR).split('---FILE---');
+ const kv=parseStatusKV(parts[0]);
+ const fileKv=parseStatusKV(parts[1]||'');
  const state=kv?kv.state:'';
  if(!['stopped','waiting_wifi','unauthenticated','connecting','connected'].includes(state))
   return Object.assign({state:'unknown',detail:'隧道状态文件尚未生成或内容无法识请勿（服务可能刚启动），点击刷新重试'},extra);
  return Object.assign({state:state,detail:(kv.detail||kv.label||stateLabel(state)),
   wifiOnly:kv.net_mode==='wifi',netMode:kv.net_mode||'',wifi:kv.wifi||'',
-  relay:kv.relay||'direct',relayHost:kv.relay_host||'',reconnects:kv.reconnects||'',since:kv.since||'',pid:kv.pid||''},extra);
+  relay:kv.relay||'direct',relayHost:kv.relay_host||'',reconnects:kv.reconnects||(fileKv&&fileKv.reconnects)||'',since:kv.since||(fileKv&&fileKv.since)||'',pid:kv.pid||'',lastSuccess:kv.last_success||(fileKv&&fileKv.last_success)||'',lastDisconnect:kv.last_disconnect||(fileKv&&fileKv.last_disconnect)||''},extra);
 }
 async function tunnelState(){return (await tunnelStateDetail()).state;}
 function showGenWarn(text){
@@ -929,6 +933,8 @@ async function load(manual){
  '<div class="row"><span class="k">连接方式</span><span>'+(det.relay==='cloudflare'?('☁️ Cloudflare 中转'+(det.relayHost?'（'+esc(det.relayHost)+'）':'')):'直连服务器')+'</span></div>'+
  '<div class="row"><span class="k">网络连接模式</span><span>'+(det.netMode==='wifi'?'仅 WiFi 连接':'所有网络连接')+'</span></div>'+
  (det.reconnects!==''?'<div class="row"><span class="k">重连次数</span><span>'+esc(det.reconnects)+' 次</span></div>':'')+
+ (det.lastSuccess?'<div class="row"><span class="k">最近成功登录</span><span>'+esc(new Date(+det.lastSuccess*1000).toLocaleString('zh-CN',{hour12:false}))+'</span></div>':'')+
+ (det.lastDisconnect?'<div class="row"><span class="k">最近断开</span><span>'+esc(new Date(+det.lastDisconnect*1000).toLocaleString('zh-CN',{hour12:false}))+'</span></div>':'')+
  '<div class="row"><span class="k">隧道延迟</span><span id="latency">'+(!connected?'隧道未连接':manual?'正在测量…':(LAST_LATENCY||'点击刷新测量'))+'</span></div>'+
  (det.adbBlocked?'<div class="row"><span class="k">操作通道保护</span><span style="text-align:right;color:#f87171">⛔ 已拦截：'+esc(det.adbDetail)+'</span></div>':'')+
  (det.genConflict?'<div class="row"><span class="k">转发冲突</span><span style="text-align:right;color:#fbbf24">⚠️ 冲突项未转发：'+esc(det.genConflictText)+'</span></div>':'');
@@ -1318,7 +1324,7 @@ async function loadRelay(){
  if(m.host)host.value=m.host;
  port.value=(m.port&&/^\d+$/.test(m.port))?m.port:'443';
  msg.style.color='#9fb0d0';
- msg.textContent=ck.checked?('现在走 Cloudflare 中转：'+(m.host||'（域名未填写）')+'，保存后隧道自动重连'):'现在直连服务器。反复连接中断时可开启中转尝试（先查看上方两件事）';
+ msg.textContent=ck.checked?('当前配置为 Cloudflare 中转：'+(m.host||'（域名未填写）')+'。实际连接状态以状态页现场判定为准。'):'当前配置为直连服务器。连接反复中断时可开启中转，并确认中转域名在代理规则中设置为直连。';
 }
 async function saveRelay(){
  const ck=document.getElementById('relayck'),host=document.getElementById('relayhost'),
@@ -1327,18 +1333,58 @@ async function saveRelay(){
  const h=host.value.trim(),p=port.value.trim()||'443';
  if(ck.checked&&!validRelayHost(h)){msg.style.color='#f87171';msg.textContent='❌ 中转域名无效：填写域名（如 tunnel.example.com），不得填写 IP、不得包含空格和特殊符号。未保存，仍为原有设置';return;}
  if(!/^\d+$/.test(p)||+p<1||+p>65535){msg.style.color='#f87171';msg.textContent='❌ 中转端口无效（1-65535，默认 443）。未保存，仍为原有设置';return;}
- btn.disabled=true;msg.style.color='#9fb0d0';msg.textContent='正在保存，隧道将中断几秒重连…';
+ btn.disabled=true;setTotalProgress(10,'正在保存中转设置',true);
+ const stage=(pct,text,color)=>{msg.style.color=color||'#9fb0d0';msg.textContent=text;setTotalProgress(pct,text,true);};
  try{
+  stage(20,'第一阶段：正在保存中转设置…');
   const expected='enabled='+(ck.checked?'1':'0')+'\nhost='+h+'\nport='+p+'\n';
-  const r=await saveConfAtomic('/data/adb/muse-relay.conf',expected);
-  if(r.ok&&r.genConflict){
-   msg.style.color='#fbbf24';
-   msg.textContent='⚠️ 已保存，但未按中转方式连接：'+r.genConflictText+'。隧道正在重连，查看状态页连接方式';
-  }else if(r.ok){
-   msg.style.color='#4ade80';
-   msg.textContent=ck.checked?'✅ 已保存，走 Cloudflare 中转（'+h+'），隧道正在重连，查看状态页连接方式':'✅ 已保存，恢复为直连服务器，隧道正在重连';
-  }else{msg.style.color='#f87171';msg.textContent=saveFailText(r);}
- }finally{btn.disabled=false;setTimeout(load,1500);}
+  const prev=await readFileState('/data/adb/muse-relay.conf');
+  if(!prev){stage(100,'❌ 保存失败：现有中转设置无法读取，未作变更。','#f87171');return;}
+  const w=await writeFileAtomic('/data/adb/muse-relay.conf',expected);
+  if(!w.ok){stage(100,'❌ 保存失败：中转设置写入失败，未作变更。'+errSnippet(w),'#f87171');return;}
+  stage(40,'第二阶段：设置已保存，正在重新生成隧道配置…');
+  const gen=await runGen(false);
+  if(!gen.ok){
+   if(prev.exists)await writeFileAtomic('/data/adb/muse-relay.conf',prev.content);else await execOk('rm -f /data/adb/muse-relay.conf');
+   await runGen(false);
+   stage(100,'❌ 配置重写失败，已恢复原设置。'+errSnippet(gen),'#f87171');return;
+  }
+  if(!(await verifyFile('/data/adb/muse-relay.conf',expected))){
+   stage(100,'❌ 保存校验失败：回读内容与保存内容不一致，请重新保存。','#f87171');return;
+  }
+  // 回读 frpc.toml，确认连接方式已按新设置重写
+  const toml=await exec('grep -E \'^(serverAddr|serverPort|transport.protocol)\' /data/adb/modules/muse-phone/frpc.toml 2>/dev/null',5000);
+  const relayEffective=ck.checked&&!gen.conflict;
+  if(relayEffective&&!(String(toml).includes('"'+h+'"')&&String(toml).includes('serverPort = '+p)&&String(toml).includes('"wss"'))){
+   stage(100,'❌ 配置校验失败：隧道配置未按中转域名重写，未确认生效。'+(gen.conflictText||''),'#f87171');return;
+  }
+  if(!ck.checked&&String(toml).includes('"wss"')){
+   stage(100,'❌ 配置校验失败：取消中转后隧道配置仍为中转方式，未确认生效。','#f87171');return;
+  }
+  stage(60,'第三阶段：配置已重写，正在终止旧隧道并按新配置重新连接…');
+  let ctl=await execOk('sh /data/adb/modules/muse-phone/service.sh control config-restart');
+  if(!ctl.ok||!String(ctl.out).includes('config_restart_requested')){
+   // 守护进程可能未运行：尝试启动模块服务后再次请求重启
+   await execOk('sh /data/adb/modules/muse-phone/service.sh');
+   ctl=await execOk('sh /data/adb/modules/muse-phone/service.sh control config-restart');
+  }
+  const wantRelay=relayEffective?'cloudflare':'direct';
+  const deadline=Date.now()+60000;let det=null;
+  while(Date.now()<deadline){
+   await new Promise(r=>setTimeout(r,3000));
+   det=await tunnelStateDetail();
+   const pct=Math.min(95,60+Math.floor((60000-(deadline-Date.now()))/60000*35));
+   stage(pct,'第四阶段：正在等待隧道登录确认（当前状态：'+stateLabel(det.state)+'，连接方式：'+(det.relay==='cloudflare'?'Cloudflare 中转':'直连服务器')+'）…');
+   if(det.state==='connected'&&det.relay===wantRelay&&(!relayEffective||det.relayHost===h)){
+    stage(100,relayEffective?('✅ 重连成功：已保存并经 Cloudflare 中转（'+h+'）登录服务器。'):('✅ 重连成功：已保存并恢复直连服务器登录。'),'#4ade80');
+    if(gen.conflict)msg.textContent+=' ⚠️ 另有端口冲突未转发：'+gen.conflictText;
+    return;
+   }
+   if(det.state==='stopped'||det.state==='waiting_wifi'||det.state==='unauthenticated')break;
+  }
+  const reason=det?('当前状态为'+stateLabel(det.state)+'，'+(det.detail||'')+'，连接方式为'+(det.relay==='cloudflare'?'Cloudflare 中转':'直连服务器')):'状态无法读取';
+  stage(100,'⚠️ 设置已保存、配置已重写，但 60 秒内未确认登录成功：'+reason+'。请确认中转域名在代理规则中设置为直连、域名已开启 Cloudflare 代理，并查看日志页最近记录。','#fbbf24');
+ }finally{btn.disabled=false;setTimeout(load,1000);}
 }
 
 const CUR_VERSION='v1.3';
