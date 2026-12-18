@@ -110,6 +110,7 @@ body.pureblack .theme-row select{background:#111}
 .toolcat small{color:#9fb0d0;font-weight:600;font-size:12px}
 .toolnav{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:6px}
 .toolnav button{width:auto;flex:1;padding:9px 4px;font-size:12.5px;border-radius:999px;background:rgba(255,255,255,.08);box-shadow:none;border:1px solid rgba(255,255,255,.12)}
+.toolnav button.active{background:linear-gradient(135deg,var(--accent2),var(--accent) 60%,var(--accent3));border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(99,102,241,.45)}
 .scrollbox{max-height:260px;overflow-y:auto;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:6px 12px;background:rgba(3,7,20,.35);scrollbar-width:thin;margin-top:10px}
 .scrollbox:empty{display:none}
 body.pureblack .scrollbox{background:#050505}
@@ -132,7 +133,7 @@ body.pureblack .scrollbox{background:#050505}
 .ngroup.open .ngarrow{transform:rotate(180deg)}
 </style></head><body class="locked">
 <div id="totalprog"><div class="tp-row"><span id="totalproglabel">处理中</span><span id="totalprogpct">0%</span></div><div class="tp-track"><div id="totalprogbar"></div></div></div>
-<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>让 Muse 操作这台手机</p><span class="ver">v5.3</span></div>
+<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>让 Muse 操作这台手机</p><span class="ver">v5.4</span></div>
 <div class="tabs">
 <div class="tab active" onclick="showTab(0,this)"><i>●</i>状态</div>
 <div class="tab" onclick="showTab(1,this)"><i>⇄</i>连接</div>
@@ -195,7 +196,7 @@ body.pureblack .scrollbox{background:#050505}
 </div>
 </div>
 <div class="card gated" id="genwarn" style="display:none;border-color:rgba(251,191,36,.55)"><h2><span class="ic">⚠️</span>隧道配置生成失败</h2><p id="genwarnmsg" style="color:#fbbf24;font-size:13px;line-height:1.7;margin:0 0 12px"></p><div class="grid"><button onclick="retryGen()">重试生成配置</button><button onclick="gotoChangeServer()" style="background:linear-gradient(135deg,#f59e0b,#d97706)">换服务器重新认证</button></div></div>
-<div class="card gated"><h2><span class="ic">💚</span>运行状态<button class="refreshbtn" onclick="load()">↻ 刷新</button></h2><div id="status">加载中…</div></div>
+<div class="card gated"><h2><span class="ic">💚</span>运行状态<button class="refreshbtn" onclick="load(true)">↻ 刷新</button></h2><div id="status">加载中…</div></div>
 <div class="card gated"><h2><span class="ic">🔀</span>端口转发<button class="refreshbtn" onclick="load()">↻ 刷新</button></h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">这里只展示已开启的转发；开关开着、手机服务开着、隧道连着，三样都齐才显示「已通」。没开启的不在这里显示，去「连接」页勾选。</p><div id="ports">加载中…</div></div>
 <div class="card gated"><h2><span class="ic">🎛️</span>控制</h2><div class="grid">
 <button onclick="act('restart')">重启隧道</button>
@@ -227,7 +228,7 @@ body.pureblack .scrollbox{background:#050505}
 <button onclick="tool('wake')" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)">唤醒屏幕</button>
 </div><pre id="toolout"></pre></div>
 </div><div class="page gated" id="page3">
-<div class="toolnav"><button onclick="document.getElementById('cat-look').scrollIntoView({behavior:'smooth'})">🎨 外观</button><button onclick="document.getElementById('cat-safe').scrollIntoView({behavior:'smooth'})">🔐 权限</button><button onclick="document.getElementById('cat-file').scrollIntoView({behavior:'smooth'})">📁 文件文字</button><button onclick="document.getElementById('cat-check').scrollIntoView({behavior:'smooth'})">🔔 提醒检查</button><button onclick="document.getElementById('cat-server').scrollIntoView({behavior:'smooth'})">🔁 服务器</button></div>
+<div class="toolnav"><button class="toolnavbtn active" data-cat="look" onclick="showToolCat('look',this)">🎨 外观</button><button class="toolnavbtn" data-cat="safe" onclick="showToolCat('safe',this)">🔐 权限</button><button class="toolnavbtn" data-cat="file" onclick="showToolCat('file',this)">📁 文件文字</button><button class="toolnavbtn" data-cat="check" onclick="showToolCat('check',this)">🔔 提醒检查</button><button class="toolnavbtn" data-cat="server" onclick="showToolCat('server',this)">🔁 服务器</button></div>
 <div class="toolcat" id="cat-look"><span class="tc-ic">🎨</span>外观 <small>界面长什么样</small></div>
 <div class="card" id="theme-settings"><h2><span class="ic">🎨</span>主题设置</h2>
 <div class="theme-row"><span>界面风格</span><select id="theme-style" onchange="setTheme('style',this.value)"><option value="material3">Material3</option><option value="miuix">Miuix</option></select></div>
@@ -812,6 +813,13 @@ async function deploy(){
   document.getElementById('deplog').textContent=(lg==='__TIMEOUT__'||lg.startsWith('__ERR__'))?'':lg;}}
 function showTab(i,el){if(!AUTHED){alert('请先完成认证向导四步');return;}if(i!==2)stopLive();CUR_TAB=i;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');document.querySelectorAll('.page').forEach((p,j)=>p.classList.toggle('active',i===j));if(i===4)loadLog();if(i===1)loadAdb();if(i===3){loadRootToggle();hotCheck();loadRelay();}}
 function showTabByIndex(i){const tabs=document.querySelectorAll('.tab');if(tabs[i])showTab(i,tabs[i]);}
+let CUR_TOOLCAT='look';
+function showToolCat(cat,btn){CUR_TOOLCAT=cat;document.querySelectorAll('.toolnavbtn').forEach(b=>b.classList.toggle('active',b.dataset.cat===cat));
+ const page=document.getElementById('page3');if(!page)return;let cur='';
+ for(const el of page.children){if(el.classList.contains('toolnav'))continue;
+  if(el.classList.contains('toolcat'))cur=el.id.replace('cat-','');
+  el.style.display=(cur===cat)?'':'none';}
+ if(typeof AUTHED!=='undefined'&&AUTHED){if(cat==='safe')loadRootToggle();else if(cat==='check')loadNotify();else if(cat==='server'){hotCheck();loadRelay();}}}
 function execFull(cmd,ms){return new Promise(res=>{let done=false;const cb='cb'+Date.now()+Math.floor(Math.random()*99999);
  const finish=v=>{if(done)return;done=true;delete window[cb];res(v);};
  window[cb]=(code,out,err)=>finish({code:code,out:out||'',err:err||'',chanErr:(code===-1&&String(err||'').startsWith('__ERR__'))?err:undefined});
@@ -822,19 +830,19 @@ async function exec(cmd,ms){const r=await execFull(cmd,ms);
  if(r.chanErr)return r.chanErr;
  return r.out;}
 const PORTS=[['操作手机',5555],['广告拦截管理',41227],['手机代理',7890],['代理控制页',9090]];
-let LOAD_BUSY=false,ADB_BUSY=false,REFRESH_BUSY=false;
+let LOAD_BUSY=false,ADB_BUSY=false,REFRESH_BUSY=false,LAST_LATENCY='';
 async function measureLatency(det){
  const el=document.getElementById('latency');if(!el)return;
  const r=await exec('sh /data/adb/modules/muse-phone/latency.sh 2>/dev/null',20000);
  const el2=document.getElementById('latency');if(!el2)return;
  const kv=execBad(r)?null:parseStatusKV(r);
  const ms=kv&&/^\d+$/.test(kv.latency_ms||'')?+kv.latency_ms:null;
- if(ms===null){el2.textContent='测不到（目标没响应）';return;}
+ if(ms===null){LAST_LATENCY='测不到（目标没响应）';el2.textContent=LAST_LATENCY;return;}
  const q=ms<100?'快':ms<300?'一般':ms<600?'较慢':'很慢';
  const via=det&&det.relay==='cloudflare'?'，走中转绕行':'';
- el2.textContent=ms+' 毫秒（'+q+via+'）';
+ LAST_LATENCY=ms+' 毫秒（'+q+via+'）';el2.textContent=LAST_LATENCY;
 }
-async function load(){
+async function load(manual){
  if(LOAD_BUSY||!AUTHED)return;LOAD_BUSY=true;try{
  const det=await tunnelStateDetail();
  const state=det.state,connected=state==='connected';
@@ -845,7 +853,7 @@ async function load(){
  '<div class="row"><span class="k">开机时长</span><span>'+(Number.isFinite(secs)?Math.floor(secs/3600)+' 小时 '+Math.floor(secs%3600/60)+' 分':'读不到')+'</span></div>'+
  '<div class="row"><span class="k">服务器</span><span id="srvinfo2">'+esc(SERVER_INFO||'已认证')+'</span></div>'+
  '<div class="row"><span class="k">连接方式</span><span>'+(det.relay==='cloudflare'?('☁️ Cloudflare 中转'+(det.relayHost?'（'+esc(det.relayHost)+'）':'')):'直连服务器')+'</span></div>'+
- '<div class="row"><span class="k">隧道延迟</span><span id="latency">'+(connected?'测量中…':'隧道未连接')+'</span></div>'+
+ '<div class="row"><span class="k">隧道延迟</span><span id="latency">'+(!connected?'隧道未连接':manual?'测量中…':(LAST_LATENCY||'点刷新测量'))+'</span></div>'+
  (det.adbBlocked?'<div class="row"><span class="k">操作通道保护</span><span style="text-align:right;color:#f87171">⛔ 已拦截：'+esc(det.adbDetail)+'</span></div>':'')+
  (det.genConflict?'<div class="row"><span class="k">转发冲突</span><span style="text-align:right;color:#fbbf24">⚠️ 冲突项未转发：'+esc(det.genConflictText)+'</span></div>':'');
  // 端口「通」三条件：开关开着 + 本地在 127.0.0.1/全网监听 + 隧道已连接。缺一不报通。
@@ -886,7 +894,7 @@ async function load(){
    html+='<div class="row"><span>'+esc(name)+' <span class="k">手机'+esc(port)+' → 服务器'+esc(remote)+'</span></span><span class="badge'+(ok?'':' off2')+'">'+esc(label)+'</span></div>';
  }
  document.getElementById('ports').innerHTML=html||'<div class="row"><span class="k">没有已开启的转发，去「连接」页勾选保存</span></div>';
- if(connected)measureLatency(det);
+ if(connected&&manual)measureLatency(det);
  }finally{LOAD_BUSY=false;}
 }
 
@@ -1778,5 +1786,5 @@ function applyTheme(){
 }
 function setTheme(k,v){THEME[k]=v;try{localStorage.setItem('muse-theme',JSON.stringify(THEME));}catch(e){}applyTheme();const m=document.getElementById('thememsg');if(m)m.textContent='✅ 已生效，下次打开自动恢复';}
 applyTheme();
-checkAuth();setInterval(()=>{if(!AUTHED)return;if(CUR_TAB===0)load();else if(CUR_TAB===1)loadAdb();else if(CUR_TAB===4)loadLog();},5000);
+showToolCat('look');checkAuth();setInterval(()=>{if(!AUTHED)return;if(CUR_TAB===0)load();else if(CUR_TAB===1)loadAdb();else if(CUR_TAB===4)loadLog();},5000);
 </script></body></html>
