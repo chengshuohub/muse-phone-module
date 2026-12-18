@@ -192,7 +192,7 @@ button{background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--
 .tutorial-btn{display:block;text-align:center;text-decoration:none;padding:13px;border-radius:14px;color:#fff;font-weight:800;font-size:15px;background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--accent3));margin-top:10px}
 </style></head><body class="locked">
 <div id="totalprog"><div class="tp-row"><span id="totalproglabel">处理中</span><span id="totalprogpct">0%</span></div><div class="tp-track"><div id="totalprogbar"></div></div></div>
-<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>让 Muse 操作这台手机</p><span class="ver" id="verBadge" title="点一下检测是不是最新版本" onclick="checkLatest()">v5.8 · 点检测更新</span><div id="vermsg"></div></div>
+<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>让 Muse 操作这台手机</p><span class="ver" id="verBadge" title="点一下检测是不是最新版本" onclick="checkLatest()">v5.9 · 点检测更新</span><div id="vermsg"></div></div>
 <div class="tabs">
 <div class="tab active" onclick="showTab(0,this)"><i>●</i>状态</div>
 <div class="tab" onclick="showTab(1,this)"><i>⇄</i>连接</div>
@@ -1296,7 +1296,7 @@ async function saveRelay(){
  }finally{btn.disabled=false;setTimeout(load,1500);}
 }
 
-const CUR_VERSION='v5.8';
+const CUR_VERSION='v5.9';
 function verNum(v){const m=String(v||'').match(/(\d+)\.(\d+)(?:\.(\d+))?/);return m?(+m[1])*10000+(+m[2])*100+(+(m[3]||0)):-1;}
 let VER_CHECKING=false;
 async function checkLatest(){
