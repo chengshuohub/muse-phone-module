@@ -2,11 +2,15 @@
 # 点击版本号检测最新版本。仅在点击版本号时运行，不后台检测。
 # 多来源读取并取最高有效版本，避免单一来源缓存旧版本时误报：
 #   1) jsDelivr 最新 Release 标签的 module.prop（@latest）
-#   2) jsDelivr 版本列表接口（仓库全部标签版本）
-#   3) jsDelivr main 分支 module.prop
-#   4) GitHub 最新 Release 接口的 tag_name（带防缓存参数）
-#   5) GitHub main 分支 module.prop 原始文件（带防缓存参数）
-#   6) 用户自己配置的中转域名下的版本文件（可选）
+#   2) jsDelivr main 分支 module.prop
+#   3) GitHub 最新 Release 接口的 tag_name（带防缓存参数）
+#   4) GitHub main 分支 module.prop 原始文件（带防缓存参数）
+#   5) 用户自己配置的中转域名下的版本文件（可选）
+# 不读取仓库全部历史标签列表：旧版号体系的历史标签会干扰最高版本判定。
+# CDN 的 @latest 按最高语义版本解析、@main 可能长时间缓存，均可能返回
+# 旧版号体系的历史版本；因此界面传入当前版本，候选版本主版本号高出
+# 当前版本一位以上时判定为陈旧来源并忽略，以 GitHub 最新 Release
+# 接口与 main 分支原始文件为准。
 # 以上均无法读取时，再经系统代理与本机常见代理端口读取 GitHub 来源。
 # 任一来源返回旧版本不会覆盖其他来源的新版本；全部失败输出 FAIL，
 # 不编造版本号。只读公开文件，不携带密钥，不写死任何个人域名。
@@ -15,6 +19,8 @@ BEST=""
 BEST_KEY=0
 FOUND=0
 TS=$(date +%s 2>/dev/null); case "$TS" in ''|*[!0-9]*) TS=0;; esac
+CUR_MAJOR=$(printf '%s' "$1" | sed 's/^v//' | cut -d. -f1)
+case "$CUR_MAJOR" in ''|*[!0-9]*) CUR_MAJOR=0;; esac
 
 fetch() {
   # $1 = url, $2 = proxy url or empty, $3 = timeout sec
@@ -58,6 +64,10 @@ consider() {
   case "$1" in v[0-9]*.[0-9]*) ;; *) return;; esac
   _k=$(ver_key "$1")
   [ "$_k" -gt 0 ] || return
+  if [ "$CUR_MAJOR" -gt 0 ]; then
+    _maj=$(printf '%s' "$1" | sed 's/^v//' | cut -d. -f1)
+    [ "$_maj" -le $((CUR_MAJOR + 1)) ] || return
+  fi
   FOUND=$((FOUND + 1))
   if [ "$_k" -gt "$BEST_KEY" ]; then BEST_KEY=$_k; BEST=$1; fi
 }
@@ -80,25 +90,11 @@ try_release_api() {
   consider "$ver"
 }
 
-# 从 jsDelivr 版本列表提取全部版本，逐个比较取最高
-try_jsdelivr_versions() {
-  out=$(fetch "$1" "$2" "$3")
-  [ -n "$out" ] || return
-  for ver in $(printf '%s' "$out" | grep -o '"version"[[:space:]]*:[[:space:]]*"[0-9][0-9.]*"' | sed 's/.*:"\([0-9.]*\)"/\1/'); do
-    # jsDelivr 将 v1.3 记为 1.3.0；还原为 v1.3，修订号非零时保留三段
-    case "$ver" in
-      *.0) consider "v${ver%.0}";;
-      *) consider "v$ver";;
-    esac
-  done
-}
-
 API_URL="https://api.github.com/repos/$REPO/releases/latest?t=$TS"
 RAW_URL="https://raw.githubusercontent.com/$REPO/main/module.prop?t=$TS"
 
 # 第一阶段：直连多来源全部读取后取最高，不因首个来源返回旧版本提前结束
 try_prop "https://cdn.jsdelivr.net/gh/$REPO@latest/module.prop" "" 8
-try_jsdelivr_versions "https://data.jsdelivr.com/v1/packages/gh/$REPO" "" 8
 try_prop "https://cdn.jsdelivr.net/gh/$REPO@main/module.prop" "" 8
 try_release_api "$API_URL" "" 8
 try_prop "$RAW_URL" "" 8
