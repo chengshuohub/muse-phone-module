@@ -173,9 +173,26 @@ input{background:rgba(0,0,0,.35);border-color:var(--line);box-shadow:none}
 .fstep,.fbox{background:rgba(255,255,255,.05);border-color:var(--line)}
 .fstep b{box-shadow:none;background:var(--accent)}
 .wzdot.cur b{box-shadow:none;background:var(--accent)}
+
+/* v5.8 theme redesign: soft gradient, preview cards */
+:root{--bg:#0b1220;--bg2:#111c33;--card:#16213a;--line:rgba(255,255,255,.09);--muted:#9fb0d0}
+body{background:radial-gradient(700px 420px at 90% -10%,color-mix(in srgb,var(--accent) 32%,transparent),transparent 62%),radial-gradient(560px 380px at -15% 30%,color-mix(in srgb,var(--accent2) 22%,transparent),transparent 60%),linear-gradient(170deg,var(--bg2),var(--bg) 55%)!important;background-attachment:fixed!important}
+body.pureblack{background:#000!important}
+.card{background:color-mix(in srgb,var(--card) 88%,transparent);border-radius:22px;backdrop-filter:blur(8px)}
+body.pureblack .card{background:#0b0b0d}
+.logo{background:linear-gradient(135deg,var(--accent2),var(--accent) 60%,var(--accent3));box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 45%,transparent)}
+button{background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--accent3))}
+.tab.active,.toolnav button.active,.subnav button.active{background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--accent3))}
+.preset-row{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.preset-btn{min-width:0;padding:0;overflow:hidden;border-radius:16px;background:transparent;border:2px solid transparent;text-align:center}
+.preset-btn .pv{display:block;height:46px;border-radius:13px 13px 0 0;position:relative}
+.preset-btn .pv:after{content:"";position:absolute;left:8px;right:8px;bottom:8px;height:14px;border-radius:6px;background:var(--pvc,#222);opacity:.92}
+.preset-btn .pn{display:block;padding:6px 2px 7px;font-size:12.5px;font-weight:700;color:#eef2ff;background:rgba(255,255,255,.06)}
+.preset-btn.sel{border-color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.tutorial-btn{display:block;text-align:center;text-decoration:none;padding:13px;border-radius:14px;color:#fff;font-weight:800;font-size:15px;background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--accent3));margin-top:10px}
 </style></head><body class="locked">
 <div id="totalprog"><div class="tp-row"><span id="totalproglabel">处理中</span><span id="totalprogpct">0%</span></div><div class="tp-track"><div id="totalprogbar"></div></div></div>
-<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>让 Muse 操作这台手机</p><span class="ver" id="verBadge" title="点一下检测是不是最新版本" onclick="checkLatest()">v5.7 · 点检测更新</span><div id="vermsg"></div></div>
+<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>让 Muse 操作这台手机</p><span class="ver" id="verBadge" title="点一下检测是不是最新版本" onclick="checkLatest()">v5.8 · 点检测更新</span><div id="vermsg"></div></div>
 <div class="tabs">
 <div class="tab active" onclick="showTab(0,this)"><i>●</i>状态</div>
 <div class="tab" onclick="showTab(1,this)"><i>⇄</i>连接</div>
@@ -302,6 +319,7 @@ input{background:rgba(0,0,0,.35);border-color:var(--line);box-shadow:none}
 <label class="row" style="cursor:pointer"><span>开启通知转发记录</span><input type="checkbox" id="notifyck" onchange="toggleNotify(this)" style="width:24px;height:24px;flex:none"></label>
 <div class="grid" style="margin-top:10px"><button onclick="loadNotify()">看最近的通知</button><button onclick="clearNotify()" style="background:linear-gradient(135deg,#64748b,#475569)">清空通知记录</button></div>
 <div id="notifymsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px">读取中…</div><div id="notifylist" class="scrollbox"></div></div>
+<div class="card"><h2><span class="ic">🔔</span>断线通知</h2><p style="color:#94a3b8;font-size:13px;line-height:1.7;margin:0 0 12px">隧道从已连接掉线时，手机发一条通知提醒你（5 分钟内最多一条，不刷屏；手动停止不提醒）。默认开。</p><label class="row" style="cursor:pointer"><span>隧道断线时通知我</span><input type="checkbox" id="discnotifyck" onchange="toggleDiscNotify(this)" style="width:24px;height:24px;flex:none"></label><div id="discnotifymsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px">读取中…</div></div>
 <div class="card"><h2><span class="ic">🩺</span>一键诊断</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">综合看隧道、内存、电量和温度。哪项读不到会明说「无法判断」，不会假装正常。</p><button id="diagbtn" onclick="diag()">开始诊断</button><pre id="diagout"></pre></div>
 <div class="toolcat" id="cat-update"><span class="tc-ic">⬆️</span>更新 <small>热更新，不用重启手机</small></div>
 <div class="card"><h2><span class="ic">⬆️</span>热更新（不用重启手机）</h2>
@@ -316,7 +334,7 @@ input{background:rgba(0,0,0,.35);border-color:var(--line);box-shadow:none}
 <label class="row" style="cursor:pointer"><span>开启 Cloudflare 中转</span><input type="checkbox" id="relayck" style="width:24px;height:24px;flex:none"></label>
 <input id="relayhost" placeholder="中转域名，如 tunnel.example.com" style="margin:10px 0">
 <div class="grid" style="margin-bottom:10px"><label style="color:#94a3b8;font-size:13px">中转端口（默认 443）<input id="relayport" type="number" value="443" placeholder="默认端口 443" style="margin-top:6px"></label></div>
-<button id="relaysavebtn" onclick="saveRelay()">保存中转设置</button>
+<button id="relaysavebtn" onclick="saveRelay()">保存中转设置</button><a class="tutorial-btn" href="https://github.com/chengshuohub/muse-phone-module#cloudflare-%E4%B8%AD%E8%BD%AC%E6%95%99%E7%A8%8B" target="_blank" rel="noopener">📖 中转使用教程（GitHub）</a>
 <div id="relaymsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px">读取中…</div></div>
 <div class="toolcat" id="cat-server"><span class="tc-ic">🔁</span>服务器管理 <small>换服务器、卸载，平时不用点</small></div>
 <div class="card"><h2><span class="ic">⚠️</span>危险操作（折叠）</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">换服务器和卸载都在这里，平时不用打开。点下面展开，操作前都会二次确认。</p><button class="foldhead" id="dangerfoldbtn" onclick="toggleDanger()">展开换服务器 / 卸载 ▾</button><div class="foldbody" id="dangerbody" style="margin-top:14px">
@@ -603,7 +621,7 @@ async function tunnelStateDetail(){
   return Object.assign({state:'unknown',detail:'隧道状态文件还没生成或内容不认识（服务可能刚启动），点刷新重试'},extra);
  return Object.assign({state:state,detail:(kv.detail||kv.label||stateLabel(state)),
   wifiOnly:kv.net_mode==='wifi',netMode:kv.net_mode||'',wifi:kv.wifi||'',
-  relay:kv.relay||'direct',relayHost:kv.relay_host||''},extra);
+  relay:kv.relay||'direct',relayHost:kv.relay_host||'',reconnects:kv.reconnects||'',since:kv.since||''},extra);
 }
 async function tunnelState(){return (await tunnelStateDetail()).state;}
 function showGenWarn(text){
@@ -863,7 +881,7 @@ function showToolCat(cat,btn){CUR_TOOLCAT=cat;document.querySelectorAll('.toolna
  for(const el of page.children){if(el.classList.contains('toolnav'))continue;
   if(el.classList.contains('toolcat'))cur=el.id.replace('cat-','');
   el.style.display=(cur===cat)?'':'none';}
- if(typeof AUTHED!=='undefined'&&AUTHED){if(cat==='safe')loadRootToggle();else if(cat==='check')loadNotify();else if(cat==='file')listFiles();else if(cat==='update')hotCheck();else if(cat==='relay')loadRelay();}}
+ if(typeof AUTHED!=='undefined'&&AUTHED){if(cat==='safe')loadRootToggle();else if(cat==='check'){loadNotify();loadDiscNotify();}else if(cat==='file')listFiles();else if(cat==='update')hotCheck();else if(cat==='relay')loadRelay();}}
 function execFull(cmd,ms){return new Promise(res=>{let done=false;const cb='cb'+Date.now()+Math.floor(Math.random()*99999);
  const finish=v=>{if(done)return;done=true;delete window[cb];res(v);};
  window[cb]=(code,out,err)=>finish({code:code,out:out||'',err:err||'',chanErr:(code===-1&&String(err||'').startsWith('__ERR__'))?err:undefined});
@@ -897,6 +915,7 @@ async function load(manual){
  '<div class="row"><span class="k">开机时长</span><span>'+(Number.isFinite(secs)?Math.floor(secs/3600)+' 小时 '+Math.floor(secs%3600/60)+' 分':'读不到')+'</span></div>'+
  '<div class="row"><span class="k">服务器</span><span id="srvinfo2">'+esc(SERVER_INFO||'已认证')+'</span></div>'+
  '<div class="row"><span class="k">连接方式</span><span>'+(det.relay==='cloudflare'?('☁️ Cloudflare 中转'+(det.relayHost?'（'+esc(det.relayHost)+'）':'')):'直连服务器')+'</span></div>'+
+ (det.reconnects!==''?'<div class="row"><span class="k">累计重连</span><span>'+esc(det.reconnects)+' 次</span></div>':'')+
  '<div class="row"><span class="k">隧道延迟</span><span id="latency">'+(!connected?'隧道未连接':manual?'测量中…':(LAST_LATENCY||'点刷新测量'))+'</span></div>'+
  (det.adbBlocked?'<div class="row"><span class="k">操作通道保护</span><span style="text-align:right;color:#f87171">⛔ 已拦截：'+esc(det.adbDetail)+'</span></div>':'')+
  (det.genConflict?'<div class="row"><span class="k">转发冲突</span><span style="text-align:right;color:#fbbf24">⚠️ 冲突项未转发：'+esc(det.genConflictText)+'</span></div>':'');
@@ -1277,7 +1296,7 @@ async function saveRelay(){
  }finally{btn.disabled=false;setTimeout(load,1500);}
 }
 
-const CUR_VERSION='v5.7';
+const CUR_VERSION='v5.8';
 function verNum(v){const m=String(v||'').match(/(\d+)\.(\d+)(?:\.(\d+))?/);return m?(+m[1])*10000+(+m[2])*100+(+(m[3]||0)):-1;}
 let VER_CHECKING=false;
 async function checkLatest(){
@@ -1334,6 +1353,8 @@ async function hotUpdate(){
   else{setTotalProgress(100,'总进度 · 热更新没成功');msg.style.color='#f87171';msg.textContent='❌ '+(out||'热更新失败')+errSnippet(r);}
  }finally{clearInterval(timer);setBusy(false,['hotbtn']);btn.textContent='热更新到最新安装包';}
 }
+async function loadDiscNotify(){const ck=document.getElementById('discnotifyck'),m=document.getElementById('discnotifymsg');if(!ck)return;const r=await exec('cat /data/adb/muse-disc-notify.conf 2>/dev/null');if(execBad(r)){ck.checked=true;if(m)m.textContent='默认开启（断线通知，5 分钟最多一条）';return;}ck.checked=r.trim()!=='0';if(m)m.textContent=ck.checked?'已开启：断线会发通知提醒':'已关闭：断线不发通知';}
+async function toggleDiscNotify(ck){const m=document.getElementById('discnotifymsg');const v=ck.checked?'1':'0';const r=await exec("printf '%s' "+v+" > /data/adb/muse-disc-notify.conf && cat /data/adb/muse-disc-notify.conf");if(execBad(r)||r.trim()!==v){ck.checked=!ck.checked;if(m)m.textContent='❌ 没保存上，再试一次';return;}if(m)m.textContent=ck.checked?'✅ 已开启断线通知':'✅ 已关闭断线通知';}
 async function diag(){
  const out=document.getElementById('diagout'),btn=document.getElementById('diagbtn');
  if(btn&&btn.disabled)return;
@@ -1822,9 +1843,9 @@ function applyTheme(){
  set('theme-style',THEME.style==='material3'?'material3':'miuix');
  chk('theme-black',THEME.black);chk('theme-monet',THEME.monet);chk('theme-blur',THEME.blur);
  const pr=THEME_PRESETS[Math.min(Math.max(+THEME.preset||0,0),THEME_PRESETS.length-1)];
- if(pr&&!THEME.black){document.documentElement.style.setProperty('--bg',pr.bg);document.documentElement.style.setProperty('--card',pr.card);}
+ if(pr){document.documentElement.style.setProperty('--bg',pr.bg);document.documentElement.style.setProperty('--bg2',pr.bg2||pr.bg);document.documentElement.style.setProperty('--card',pr.card);}
  const pbox=document.getElementById('theme-presets');
- if(pbox){pbox.innerHTML='';THEME_PRESETS.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.className='preset-btn'+(i===+THEME.preset?' sel':'');b.textContent=x.name;const c=THEME_ACCENTS[x.accent];b.style.background=x.btn?x.btn:'linear-gradient(135deg,'+c[1]+','+c[0]+')';if(x.btn)b.style.borderColor='rgba(255,255,255,.4)';b.onclick=()=>applyPreset(i);pbox.appendChild(b);});}
+ if(pbox){pbox.innerHTML='';THEME_PRESETS.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.className='preset-btn'+(i===+THEME.preset?' sel':'');const c=THEME_ACCENTS[x.accent];b.innerHTML='<span class="pv" style="background:linear-gradient(150deg,'+(x.bg2||x.bg)+','+x.bg+');--pvc:'+x.card+'"></span><span class="pn"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+c[0]+';margin-right:5px"></span>'+esc(x.name)+'</span>';b.title='换成'+x.name+'主题';b.onclick=()=>applyPreset(i);pbox.appendChild(b);});}
  const box=document.getElementById('theme-accents');
  if(box){box.innerHTML='';THEME_ACCENTS.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.className='accent-dot'+(i===+THEME.accent?' sel':'');b.style.background='linear-gradient(135deg,'+c[1]+','+c[0]+','+c[2]+')';b.title='强调色 '+(i+1);b.onclick=()=>setTheme('accent',i);box.appendChild(b);});}
 }
@@ -1852,12 +1873,14 @@ function foldLongDesc(){
 }
 /* v5.6 preset themes */
 const THEME_PRESETS=[
- {name:'深空蓝',accent:0,black:false,monet:false,bg:'#0d1117',card:'#161b22'},
- {name:'纯黑',accent:0,black:true,monet:false,bg:'#000000',card:'#0b0b0d',btn:'#000000'},
- {name:'墨绿',accent:2,black:false,monet:true,bg:'#0a1410',card:'#122019'},
- {name:'暖橙',accent:3,black:false,monet:true,bg:'#171008',card:'#211810'},
- {name:'紫粉',accent:4,black:false,monet:true,bg:'#150d1c',card:'#1f1529'},
- {name:'青蓝',accent:5,black:false,monet:true,bg:'#08151a',card:'#0f2029'}
+ {name:'午夜蓝',accent:0,black:false,monet:false,bg:'#0b1220',bg2:'#111c33',card:'#16213a'},
+ {name:'纯黑',accent:0,black:true,monet:false,bg:'#000000',bg2:'#000000',card:'#0b0b0d'},
+ {name:'森林',accent:2,black:false,monet:true,bg:'#08130e',bg2:'#0e2016',card:'#14291c'},
+ {name:'暖阳',accent:3,black:false,monet:true,bg:'#170f06',bg2:'#241708',card:'#2e1f0e'},
+ {name:'葡萄',accent:4,black:false,monet:true,bg:'#130a1e',bg2:'#1e1030',card:'#281840'},
+ {name:'海洋',accent:5,black:false,monet:true,bg:'#06141a',bg2:'#0a212c',card:'#102e3c'},
+ {name:'樱粉',accent:4,black:false,monet:true,bg:'#1a0d14',bg2:'#28121e',card:'#341a28'},
+ {name:'石墨',accent:1,black:false,monet:false,bg:'#101114',bg2:'#17181c',card:'#202127'}
 ];
 function applyPreset(i){
  const pr=THEME_PRESETS[i];if(!pr)return;

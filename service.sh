@@ -122,6 +122,23 @@ update_module_desc() { # $1=state $2=frpc_pid
   fi
   rm -f "$_ptmp"
 }
+
+# v5.8 断线通知 + 累计重连：已连接掉到连接中才算断线，手动停止不提醒；
+# 通知 5 分钟最多一条（时间戳文件节流），开关 /data/adb/muse-disc-notify.conf（0=关，默认开）。
+disc_notify() {
+  [ "$(cat /data/adb/muse-disc-notify.conf 2>/dev/null)" = "0" ] && return 0
+  _last=$(cat /data/adb/muse-disc-notify.last 2>/dev/null)
+  case "$_last" in ''|*[!0-9]*) _last=0;; esac
+  _now=$(now_s); case "$_now" in ''|*[!0-9]*) return 0;; esac
+  [ $((_now - _last)) -lt 300 ] && return 0
+  echo "$_now" > /data/adb/muse-disc-notify.last 2>/dev/null
+  cmd notification post -S bigtext -t "Muse 手机助手" muse_tunnel "隧道断开了，正在自动重连" >/dev/null 2>&1 &
+}
+reconnect_count() {
+  _c=$(cat /data/adb/muse-reconnect.count 2>/dev/null)
+  case "$_c" in ''|*[!0-9]*) _c=0;; esac
+  printf '%s' "$_c"
+}
 # write_tunnel_status <state> <detail> <frpc_pid>
 write_tunnel_status() {
   _state=$1; _detail=$(clean_val "$2"); _fpid=$3
@@ -129,6 +146,10 @@ write_tunnel_status() {
   _since=$(grep '^since=' "$TUNNEL_STATUS" 2>/dev/null | head -n 1 | cut -d= -f2-)
   case "$_since" in ''|*[!0-9]*) _since=$(now_s);; esac
   [ "$_old_state" = "$_state" ] || _since=$(now_s)
+  if [ "$_old_state" = "connected" ] && [ "$_state" = "connecting" ]; then
+    echo $(( $(reconnect_count) + 1 )) > /data/adb/muse-reconnect.count 2>/dev/null
+    disc_notify
+  fi
   _wifi=no; wifi_ok && _wifi=ok
   _conflicts=$(grep '^conflict_count=' /data/adb/muse-gen.status 2>/dev/null | head -n 1 | cut -d= -f2-)
   case "$_conflicts" in ''|*[!0-9]*) _conflicts=0;; esac
@@ -143,6 +164,7 @@ write_tunnel_status() {
     echo "relay_host=$(relay_conf_val host)"
     echo "wifi=$_wifi"
     echo "conflict_count=$_conflicts"
+    echo "reconnects=$(reconnect_count)"
     echo "since=$_since"
     echo "updated=$(now_s)"
   } > "$_tmp" 2>/dev/null && mv "$_tmp" "$TUNNEL_STATUS" 2>/dev/null
