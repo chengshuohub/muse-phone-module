@@ -166,6 +166,8 @@ if [ -f "$MARK" ]; then
   BAK_SCREEN_CFG=$(grep '^backup-screen-config=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
   BAK_SCREEN_SVC=$(grep '^backup-screen-service=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
   SCREEN_MODE=$(grep '^screen-service-mode=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
+  RESTORED_SCREEN_CFG_MARK=$(grep '^legacy-screen-config-restored=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
+  RESTORED_SCREEN_SVC_MARK=$(grep '^legacy-screen-service-restored=' "$MARK" 2>/dev/null | head -n 1 | cut -d= -f2-)
   echo "停止隧道服务 frps…"
   stop_frps
   RESTORED_CFG=""; RESTORED_SVC=""
@@ -184,15 +186,19 @@ if [ -f "$MARK" ]; then
   RESTORED_SCREEN_CFG=""; RESTORED_SCREEN_SVC=""
   if [ -n "$BAK_SCREEN_SVC" ] && [ -f "$BAK_SCREEN_SVC" ]; then
     mv "$BAK_SCREEN_SVC" /etc/systemd/system/muse-screen-frps.service && RESTORED_SCREEN_SVC=1 && echo "已恢复部署前的原画面入口服务文件"
+  elif [ "$RESTORED_SCREEN_SVC_MARK" = "1" ]; then
+    RESTORED_SCREEN_SVC=1
   else
     [ -n "$BAK_SCREEN_SVC" ] && echo "警告：标记里记录的原画面入口服务文件备份 $BAK_SCREEN_SVC 不存在，无法恢复"
-    rm -f /etc/systemd/system/muse-screen-frps.service
+    if [ -f /etc/systemd/system/muse-screen-frps.service ] && grep -q 'frps-screen.toml' /etc/systemd/system/muse-screen-frps.service 2>/dev/null; then rm -f /etc/systemd/system/muse-screen-frps.service; fi
   fi
   if [ -n "$BAK_SCREEN_CFG" ] && [ -f "$BAK_SCREEN_CFG" ]; then
     mv "$BAK_SCREEN_CFG" /etc/frp/frps-screen.toml && RESTORED_SCREEN_CFG=1 && echo "已恢复部署前的原画面入口配置"
+  elif [ "$RESTORED_SCREEN_CFG_MARK" = "1" ]; then
+    RESTORED_SCREEN_CFG=1
   else
     [ -n "$BAK_SCREEN_CFG" ] && echo "警告：标记里记录的原画面入口配置备份 $BAK_SCREEN_CFG 不存在，无法恢复"
-    rm -f /etc/frp/frps-screen.toml
+    if [ -f /etc/frp/frps-screen.toml ] && grep -q 'allowPorts.*18770' /etc/frp/frps-screen.toml 2>/dev/null; then rm -f /etc/frp/frps-screen.toml; fi
   fi
   if [ "$SCREEN_MODE" = "nohup" ]; then rm -f /var/log/muse-screen-frps.log; fi
   rm -f "$MARK"
@@ -274,11 +280,11 @@ if [ $RC -eq 0 ] && printf '%s\n' "$OUT" | grep -qx MUSE_UNINSTALL_OK; then
   rm -f /data/adb/muse-server.conf /data/adb/muse-server-info.conf || _local_ok=0
   # frpc.toml 里仍存着服务器地址和密钥明文，必须一并清成占位配置，无法只删除认证文件
   printf 'serverAddr = "127.0.0.1"\nserverPort = 7000\nloginFailExit = false\nauth.method = "token"\nauth.token = ""\n' > "$MODDIR/frpc.toml" 2>/dev/null || _local_ok=0
-  printf 'serverAddr = "127.0.0.1"\nserverPort = 17001\nloginFailExit = false\nauth.method = "token"\nauth.token = ""\n' > "$MODDIR/frpc-screen.toml" 2>/dev/null || _local_ok=0
-  chmod 600 "$MODDIR/frpc.toml" "$MODDIR/frpc-screen.toml" 2>/dev/null || _local_ok=0
+  rm -f "$MODDIR/screen.sh" "$MODDIR/screen-cgi.sh" "$MODDIR/screen.html" "$MODDIR/frpc-screen.toml" || _local_ok=0
+  chmod 600 "$MODDIR/frpc.toml" 2>/dev/null || _local_ok=0
   [ ! -e /data/adb/muse-server.conf ] || _local_ok=0
   grep -Fqx 'auth.token = ""' "$MODDIR/frpc.toml" 2>/dev/null || _local_ok=0
-  grep -Fqx 'auth.token = ""' "$MODDIR/frpc-screen.toml" 2>/dev/null || _local_ok=0
+  [ ! -e "$MODDIR/frpc-screen.toml" ] || _local_ok=0
   rm -rf /data/adb/muse-screen || _local_ok=0
   rm -f /data/adb/muse-screen.status /data/adb/muse-screen-frpc.log
   rm -f /data/adb/tunnel.stop \

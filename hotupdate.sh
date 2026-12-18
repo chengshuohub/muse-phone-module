@@ -6,7 +6,7 @@
 # 原理：模块无挂载系统文件，真正运行的仅有 service.sh 守护进程和界面网页。
 # 把新文件覆盖到 /data/adb/modules/muse-phone，再重启守护进程，即为新版运行中，
 # 不需要等开机挂载。认证、端口开关等配置在 /data/adb 下，不受影响；
-# frpc.toml、frpc-screen.toml（隧道密钥）和 sshbin（下载好的 SSH 环境）保留旧的，不覆盖。
+# frpc.toml（隧道密钥）和 sshbin（下载好的 SSH 环境）保留旧的，不覆盖。
 LIVE=/data/adb/modules/muse-phone
 LOCKDIR=/data/adb/muse-phone-service.lock
 STATUS=/data/adb/muse-hotupdate.status
@@ -84,7 +84,7 @@ copy_one() { # $1=源文件 $2=目标文件
   rm -f "$_tmp"
   cp "$1" "$_tmp" 2>>"$ERRLOG" || { rm -f "$_tmp"; return 1; }
   if [ -x "$1" ]; then chmod 755 "$_tmp" 2>/dev/null; else chmod 644 "$_tmp" 2>/dev/null; fi
-  case "$2" in */frpc.toml|*/frpc-screen.toml) chmod 600 "$_tmp" 2>/dev/null;; esac
+  case "$2" in */frpc.toml) chmod 600 "$_tmp" 2>/dev/null;; esac
   mv -f "$_tmp" "$2" 2>>"$ERRLOG" || { rm -f "$_tmp"; return 1; }
 }
 
@@ -103,7 +103,7 @@ copy_tree() {
     [ -n "$_rel" ] || continue
     case "$_rel" in
       update|remove|disable) continue;;  # 安装器标记不进运行目录
-      frpc.toml|frpc-screen.toml)
+      frpc.toml)
         if [ "$_keep_toml" = 1 ] && [ -f "$_cd/$_rel" ]; then continue; fi;;
     esac
     _dir=${_rel%/*}
@@ -136,7 +136,7 @@ rollback_live() { # $1=备份目录 $2=旧版文件清单
   done < "$_cur"
   rm -f "$_cur"
   chmod 755 "$LIVE"/*.sh "$LIVE/frpc" "$LIVE/sshproxy" 2>/dev/null
-  chmod 600 "$LIVE/frpc.toml" "$LIVE/frpc-screen.toml" 2>/dev/null
+  chmod 600 "$LIVE/frpc.toml" 2>/dev/null
 }
 
 # apply_dir <新版目录>：备份旧版 → 停止服务 → 原子覆盖 → 重启服务 → 验证；失败自动回滚旧版
@@ -182,7 +182,11 @@ apply_dir() {
   # 禁用标记保留：新版包里无，无法因为覆盖被清除
   [ -f "$_bak/disable" ] && cp "$_bak/disable" "$LIVE/disable" 2>/dev/null
   chmod 755 "$LIVE"/*.sh "$LIVE/frpc" "$LIVE/sshproxy" 2>/dev/null
-  chmod 600 "$LIVE/frpc.toml" "$LIVE/frpc-screen.toml" 2>/dev/null
+  # v1.3 同版修复已删除跨设备实时画面：清理旧版残留文件与本地数据，避免公开入口继续运行
+  rm -f "$LIVE/screen.sh" "$LIVE/screen-cgi.sh" "$LIVE/screen.html" "$LIVE/frpc-screen.toml"
+  rm -rf /data/adb/muse-screen
+  rm -f /data/adb/muse-screen.status /data/adb/muse-screen-frpc.log
+  chmod 600 "$LIVE/frpc.toml" 2>/dev/null
   [ -d "$LIVE/sshbin" ] && chmod -R 755 "$LIVE/sshbin" 2>/dev/null
   # 覆盖后核对版本确实换了，不正确就回滚，不会误报成功
   if [ "$(prop_val "$LIVE" versionCode)" != "$_newcode" ]; then

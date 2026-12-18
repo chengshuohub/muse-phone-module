@@ -270,34 +270,7 @@ button{background:linear-gradient(135deg,var(--accent2),var(--accent) 65%,var(--
 <div class="card" data-subcat="1-ports" style="display:none"><h2><span class="ic">🔌</span>端口<button class="refreshbtn" onclick="loadPortCfg(true)">↻ 刷新</button></h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">全部端口在同一列表中管理：上方为常用服务，下方为扫描发现的其他服务。勾选需供 Muse 使用的服务后，点击下方「保存全部端口」统一生效。设备操作为必需项；远程桌面、命令行等高风险服务如无需要，请勿开启。</p>
 <h2 style="font-size:15px"><span class="ic">✅</span>常用服务</h2>
 <div id="portswitch"></div><div id="switchmsg" style="text-align:center;color:#4ade80;font-size:13px;margin-top:10px"></div>
-<div style="border-top:1px solid rgba(255,255,255,.09);margin:16px 0 14px"></div>
-<h2 style="font-size:15px"><span class="ic">🔍</span>扫描发现的其他服务</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">扫描本设备上正在运行的服务，仅显示可转发的服务，并标注用途与风险；扫描结果可收起。未扫描前此处为空，常用服务仍可正常保存。</p>
-<button id="scanbtn" onclick="scanPorts()">开始扫描</button><button id="scanfold" onclick="toggleScanFold()" style="display:none;margin-top:10px;background:linear-gradient(135deg,#64748b,#475569)">收起扫描结果</button><div id="scanlist" style="margin-top:10px"></div>
-<button id="scansave" disabled onclick="saveScan()" style="display:none">保存勾选并转发</button>
-<div id="scanmsg" style="text-align:center;color:#4ade80;font-size:13px;margin-top:10px"></div>
-<button id="saveswitchbtn" disabled onclick="saveAllPorts()" style="margin-top:14px;background:linear-gradient(135deg,#22c55e,#16a34a)">保存全部端口</button></div>
-<div class="card" data-subcat="1-custom" style="display:none"><h2><span class="ic">➕</span>自定义端口</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">将本设备指定端口转发至服务器，服务器端无需手动配置。</p>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
-<input id="plocal" type="number" placeholder="设备端口" style="padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.3);color:#fff">
-<input id="premote" type="number" placeholder="服务器端口" style="padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.3);color:#fff">
-</div><button id="addportbtn" disabled onclick="addPort()">添加转发</button>
-<pre id="portlist"></pre></div>
-</div><div class="page gated" id="page2"><div class="subnav" id="subnav2"><button class="active" data-sub="screen" onclick="showSub(2,'screen',this)">画面</button><button data-sub="tools" onclick="showSub(2,'tools',this)">工具</button></div>
-<div class="card" data-subcat="2-screen"><h2><span class="ic">🖥️</span>远程控制</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">点击「截图」查看屏幕；点击截图任意位置，本设备将同步执行点按。</p>
-<div class="grid"><button onclick="shot()">截图</button><button id="livebtn" onclick="liveShot()" style="background:linear-gradient(135deg,#22c55e,#16a34a)">实时画面</button></div><img id="shotimg" style="width:100%;border-radius:12px;margin-top:10px;display:none" onclick="tapShot(event)"><button id="shotclose" onclick="stopLive()" style="display:none;margin-top:10px;background:linear-gradient(135deg,#64748b,#475569)">关闭画面</button><div class="livebar" id="livebar"><span>● 实时画面</span><span id="livefps"></span></div><div id="shotmsg" style="text-align:center;color:#f87171;font-size:13px;margin-top:10px"></div>
-<div class="grid" style="margin-top:10px"><button onclick="key('KEYCODE_BACK')">返回</button><button onclick="key('KEYCODE_HOME')">主页</button></div>
-<div style="border-top:1px solid rgba(255,255,255,.09);margin:16px 0 14px"></div>
-<h2 style="font-size:15px"><span class="ic">🌐</span>跨设备实时画面</h2>
-<p style="color:#94a3b8;font-size:13px;line-height:1.7;margin:0 0 12px">其他手机可直接在浏览器打开下方访问地址，输入访问密码登录后查看本设备实时画面，并可点按画面、执行返回与主页。启用前须完成两项设置：第一，在下方设置访问密码；第二，在「连接」页面开启「跨设备实时画面」并保存。仅画面端口 18770 经独立入口公开；设备操作、广告拦截管理、本地代理、代理控制接口等其他转发仍仅绑定服务器本地地址。未登录者无法查看画面或执行操作；连续登录失败 5 次后将锁定 5 分钟。会话有效期为 2 小时，修改密码或退出登录后原会话立即失效。默认地址为 HTTP，传输安全性不如 HTTPS；如已配置自有域名与 HTTPS 反向代理，可在下方填写公开地址。</p>
-<input id="screenpass" type="password" placeholder="设置访问密码（8 至 64 位，字母、数字及 . _ -）" style="margin-bottom:10px">
-<button onclick="setScreenPass()">保存访问密码</button>
-<div style="margin-top:14px;color:#9fb0d0;font-size:13px">其他手机访问地址（根据当前已认证服务器自动生成）</div>
-<input id="screenurl" readonly placeholder="服务器认证完成后自动显示" style="margin:8px 0 10px">
-<div class="grid"><button onclick="copyScreenUrl()">复制访问地址</button><button onclick="loadScreenInfo()" style="background:linear-gradient(135deg,#64748b,#475569)">刷新画面状态</button></div>
-<input id="screenpublicurl" placeholder="可选：自有域名 HTTPS 公开地址，例如 https://screen.example.com" style="margin:12px 0 10px">
-<div class="grid"><button onclick="saveScreenPublicUrl()">保存公开地址</button><button onclick="clearScreenPublicUrl()" style="background:linear-gradient(135deg,#64748b,#475569)">清除公开地址</button></div>
-<div id="screenmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px">正在读取跨设备画面状态…</div>
-<pre id="screeninfo"></pre></div>
+</div>
 <div class="card" data-subcat="2-tools" style="display:none"><h2><span class="ic">🧰</span>工具</h2><div class="grid">
 <button onclick="tool('wake')" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)">唤醒屏幕</button>
 </div><pre id="toolout"></pre></div>
@@ -439,7 +412,7 @@ function partialServer(c){
 }
 async function fetchServerInfo(host){const r=(await exec("sh /data/adb/modules/muse-phone/serverinfo.sh '"+(host?b64(host):'')+"'")).trim();if(r&&!execBad(r)){SERVER_INFO=r;const st=document.getElementById('srvinfo2');if(st)st.textContent=r;}return SERVER_INFO;}
 function clearPass(){const el=document.getElementById('spass');if(el)el.value='';if(CRED)CRED.pass='';}
-function unlock(){AUTHED=true;fillUninstall();document.body.classList.remove('locked');document.getElementById('authcard').style.display='none';clearPass();if(!PORTCFG_LOADED)loadPortCfg();loadScreenInfo();}
+function unlock(){AUTHED=true;fillUninstall();document.body.classList.remove('locked');document.getElementById('authcard').style.display='none';clearPass();if(!PORTCFG_LOADED)loadPortCfg();}
 let WZ=1,ENV_TIMER=null;
 function showStep(n){
  if(BUSY)return;
@@ -950,7 +923,6 @@ async function load(manual){
   dpR.trim().split('\n').forEach(l=>{const q=l.trim().split(/\s+/);if(q[0]&&/^\d+$/.test(q[1]||''))dpm[q[0]]=+q[1];});
  }
  const ssR=await exec('ss -tln 2>/dev/null',5000);
- const screenSt=parseStatusKV(await exec('cat /data/adb/muse-screen.status 2>/dev/null',5000));
  let html='';
  const extraRows=[];
  if(!cfgBad){
@@ -970,15 +942,6 @@ async function load(manual){
       .filter(a=>a.endsWith(':'+port)).map(a=>a.slice(0,a.length-String(port).length-1));
     if(!addrs.length)label='设备服务未开启';
     else if(!addrs.some(addrLoopbackOk))label='服务未开启在本机';
-    else if(d[0]==='screen'){
-     if(screenSt&&screenSt.entry==='registered'){label='正常（公开入口已开启）';ok=true;}
-     else if(screenSt&&screenSt.entry==='missing_gateway')label='服务器入口未部署';
-     else if(screenSt&&screenSt.entry==='missing_password')label='访问密码未设置';
-     else if(screenSt&&screenSt.entry==='waiting_wifi')label='等待 WiFi';
-     else if(screenSt&&screenSt.entry==='stopped')label='隧道已停止';
-     else if(screenSt&&screenSt.entry==='failed')label='入口注册失败';
-     else label='入口连接中';
-    }
     else if(!connected)label=stateLabel(state).replace('隧道','');
     else{label='正常';ok=true;}
    }
@@ -990,7 +953,7 @@ async function load(manual){
  }finally{LOAD_BUSY=false;}
 }
 
-const LOG_NAMES={adb:'设备操作',adguard:'广告拦截管理',proxy:'本地代理',mihomo:'代理控制接口',rustdesk:'RustDesk 远程桌面',termux:'Termux 命令行',files:'文件服务',screen:'跨设备实时画面'};
+const LOG_NAMES={adb:'设备操作',adguard:'广告拦截管理',proxy:'本地代理',mihomo:'代理控制接口',rustdesk:'RustDesk 远程桌面',termux:'Termux 命令行',files:'文件服务'};
 function humanLog(raw){
  const out=[];let last='';
  const push=(t)=>{if(t&&t!==last){out.push(t);last=t;}};
@@ -1685,7 +1648,7 @@ async function loadAll(){if(!AUTHED||REFRESH_BUSY)return;REFRESH_BUSY=true;try{i
 
 ['srv','sshport','suser','spass'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{if(SSH_OK){SSH_OK=false;CRED=null;document.getElementById('step2next').style.display='none';document.getElementById('loginmsg').textContent='已修改，请重新登录验证';}}));
 
-const DEFS=[['adb','设备操作',5555,15555],['adguard','广告拦截管理',41227,41227],['proxy','本地代理',7890,17890],['mihomo','代理控制接口',9090,19090],['rustdesk','RustDesk 远程桌面',21118,21118],['ssh','Termux SSH',8022,18022],['files','文件服务',8080,18080],['screen','跨设备实时画面',18770,18770]];
+const DEFS=[['adb','设备操作',5555,15555],['adguard','广告拦截管理',41227,41227],['proxy','本地代理',7890,17890],['mihomo','代理控制接口',9090,19090],['rustdesk','RustDesk 远程桌面',21118,21118],['ssh','Termux SSH',8022,18022],['files','文件服务',8080,18080]];
 async function loadPortCfg(force){
  if(!AUTHED||PORTCFG_LOADING||SAVE_BUSY)return;
  if(PORTCFG_LOADED&&!force)return;
@@ -1743,8 +1706,7 @@ async function saveSwitch(){
   const conflicts=[],seenRemote={};
   for(const d of enabled){
    const remote=+(PORTCFG_REMOTES[d[0]]||d[3]);
-   if(d[0]!=='screen'&&(remote===18770||remote===17001||d[2]===18770))conflicts.push('「'+d[1]+'」端口与跨设备实时画面专用端口冲突');
-   else if(conf&&+conf.port===remote)conflicts.push('「'+d[1]+'」服务器端口 '+remote+' 和隧道服务本身冲突');
+   if(conf&&+conf.port===remote)conflicts.push('「'+d[1]+'」服务器端口 '+remote+' 和隧道服务本身冲突');
    else if(seenRemote[remote])conflicts.push('「'+d[1]+'」和「'+seenRemote[remote]+'」都要用服务器端口 '+remote);
    else{
     const hit=otherRows.find(x=>+x[2]===remote);
@@ -1762,78 +1724,6 @@ async function saveSwitch(){
  }finally{SAVE_BUSY=false;btn.disabled=!PORTCFG_LOADED;}
 }
 
-function screenAccessUrl(server,publicUrl){
- if(publicUrl)return publicUrl;
- if(!server)return '';
- const host=server.includes(':')&&!server.startsWith('[')?('['+server+']'):server;
- return 'http://'+host+':18770/';
-}
-async function loadScreenInfo(){
- const msg=document.getElementById('screenmsg'),info=document.getElementById('screeninfo'),urlEl=document.getElementById('screenurl'),pubEl=document.getElementById('screenpublicurl');
- if(!msg||!info)return;
- const r=await exec("printf 'pass='; if [ -s /data/adb/muse-screen/pass.hash ]; then echo 1; else echo 0; fi; printf 'service='; sh /data/adb/modules/muse-phone/screen.sh status 2>/dev/null; printf 'switch='; grep '^screen ' /data/adb/muse-switch.conf 2>/dev/null | head -n 1 | cut -d' ' -f2; grep '^server=' /data/adb/muse-server.conf 2>/dev/null | head -n 1; printf 'gateway='; if grep -q '^screen_token=' /data/adb/muse-server.conf 2>/dev/null; then echo 1; else echo 0; fi; printf 'public_url='; cat /data/adb/muse-screen/public-url.conf 2>/dev/null | head -n 1; echo; printf 'entry='; grep '^entry=' /data/adb/muse-screen.status 2>/dev/null | head -n 1 | cut -d= -f2-; printf 'entry_detail='; grep '^detail=' /data/adb/muse-screen.status 2>/dev/null | head -n 1 | cut -d= -f2-",8000);
- if(execBad(r)){msg.style.color='#f87171';msg.textContent='跨设备画面状态读取失败，请刷新后重试';return;}
- const kv=parseStatusKV(r)||{};
- const hasPass=kv.pass==='1',running=kv.service==='running',sw=kv.switch==='1',gateway=kv.gateway==='1';
- const server=(kv.server||'').trim(),publicUrl=(kv.public_url||'').trim();
- const url=screenAccessUrl(server,publicUrl);
- if(urlEl)urlEl.value=url;
- if(pubEl&&document.activeElement!==pubEl)pubEl.value=publicUrl;
- const entryLabels={registered:'已开启',connecting:'连接中',off:'未开启',missing_password:'访问密码未设置',missing_gateway:'服务器入口未部署',waiting_wifi:'等待 WiFi',stopped:'隧道已停止',failed:'注册失败',unauthenticated:'未认证'};
- const entry=entryLabels[kv.entry]||'状态尚未生成';
- msg.style.color=(hasPass&&running&&sw&&gateway&&kv.entry==='registered')?'#4ade80':'#9fb0d0';
- msg.textContent='访问密码：'+(hasPass?'已设置':'尚未设置')+'；画面开关：'+(sw?'已开启':'未开启')+'；本机画面服务：'+(running?'运行中':'未运行')+'；服务器独立入口：'+(gateway?'已部署':'未部署')+'；公开入口：'+entry;
- let steps='其他手机访问步骤：\n1. 在其他手机浏览器直接打开上方访问地址。\n2. 输入本设备设置的访问密码登录认证。\n3. 登录后查看实时画面，并可点按画面、执行返回与主页。';
- if(!server)steps+='\n当前尚未完成服务器认证，访问地址将在认证完成后自动生成。';
- else if(!gateway)steps+='\n当前服务器尚未部署独立画面入口：请返回向导重新执行一键部署，部署成功后地址方可使用。';
- else if(!sw)steps+='\n当前画面开关未开启：请在「连接」页面开启「跨设备实时画面」并保存。';
- else if(!hasPass)steps+='\n当前访问密码尚未设置：请先在上方设置并保存。';
- if(kv.entry_detail)steps+='\n入口状态说明：'+kv.entry_detail;
- steps+='\n安全说明：默认 HTTP 地址传输安全性不如 HTTPS；仅画面端口 18770 公开，其他转发仍仅绑定服务器本地地址。';
- info.textContent=steps;
-}
-async function copyScreenUrl(){
- const el=document.getElementById('screenurl'),msg=document.getElementById('screenmsg');
- const url=el?el.value.trim():'';
- if(!url){msg.style.color='#f87171';msg.textContent='访问地址尚未生成，请先完成服务器认证后刷新画面状态';return;}
- try{
-  if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(url);
-  else{el.select();const ok=document.execCommand&&document.execCommand('copy');if(!ok)throw new Error('copy unsupported');}
-  msg.style.color='#4ade80';msg.textContent='✅ 访问地址已复制，可发送至其他手机浏览器打开';
- }catch(e){
-  el.select();msg.style.color='#fbbf24';msg.textContent='⚠️ 自动复制失败，已选中访问地址，请长按复制';
- }
-}
-async function saveScreenPublicUrl(){
- const el=document.getElementById('screenpublicurl'),msg=document.getElementById('screenmsg');
- const url=el?el.value.trim():'';
- if(!/^https?:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?(?:\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$/.test(url)){msg.style.color='#f87171';msg.textContent='公开地址格式不正确，须为 http:// 或 https:// 开头的完整地址，且不得包含账号密码';return;}
- const cmd="mkdir -p /data/adb/muse-screen && chmod 700 /data/adb/muse-screen && printf '%s' '"+b64(url)+"' | base64 -d > /data/adb/muse-screen/.public-url.tmp && chmod 600 /data/adb/muse-screen/.public-url.tmp && mv /data/adb/muse-screen/.public-url.tmp /data/adb/muse-screen/public-url.conf && grep -Fqx '"+url+"' /data/adb/muse-screen/public-url.conf && echo SCREEN_PUBLIC_URL_OK";
- const r=await exec(cmd,10000);
- if(execBad(r)||!r.includes('SCREEN_PUBLIC_URL_OK')){msg.style.color='#f87171';msg.textContent='公开地址保存失败，请重试';return;}
- msg.style.color='#4ade80';msg.textContent='✅ 公开地址已保存，其他手机将使用该地址访问';
- setTimeout(loadScreenInfo,500);
-}
-async function clearScreenPublicUrl(){
- const msg=document.getElementById('screenmsg');
- const r=await execOk('rm -f /data/adb/muse-screen/public-url.conf && test ! -e /data/adb/muse-screen/public-url.conf');
- if(!r.ok){msg.style.color='#f87171';msg.textContent='公开地址清除失败'+errSnippet(r);return;}
- const el=document.getElementById('screenpublicurl');if(el)el.value='';
- msg.style.color='#4ade80';msg.textContent='✅ 公开地址已清除，恢复使用服务器自动生成的访问地址';
- setTimeout(loadScreenInfo,500);
-}
-async function setScreenPass(){
- const el=document.getElementById('screenpass'),msg=document.getElementById('screenmsg');
- const pass=el?el.value:'';
- if(!/^[A-Za-z0-9._-]{8,64}$/.test(pass)){msg.style.color='#f87171';msg.textContent='密码须为 8 至 64 位，仅可使用字母、数字及 . _ -';return;}
- msg.style.color='#fbbf24';msg.textContent='正在保存访问密码…';
- const cmd="mkdir -p /data/adb/muse-screen && chmod 700 /data/adb/muse-screen && printf '%s' '"+pass+"' | sha256sum | cut -d' ' -f1 > /data/adb/muse-screen/.pass.hash.tmp && chmod 600 /data/adb/muse-screen/.pass.hash.tmp && mv /data/adb/muse-screen/.pass.hash.tmp /data/adb/muse-screen/pass.hash && rm -f /data/adb/muse-screen/session /data/adb/muse-screen/login-fail && rm -rf /data/adb/muse-screen/.login-fail.lock && sh /data/adb/modules/muse-phone/screen.sh stop >/dev/null 2>&1; test -s /data/adb/muse-screen/pass.hash && echo SCREEN_PASS_OK";
- const r=await exec(cmd,15000);
- if(el)el.value='';
- if(execBad(r)||!r.includes('SCREEN_PASS_OK')){msg.style.color='#f87171';msg.textContent='访问密码保存失败，请重试';return;}
- msg.style.color='#4ade80';msg.textContent='访问密码已保存，原浏览器会话与登录失败记录已清除；开启画面开关后服务将自动启动';
- setTimeout(loadScreenInfo,1500);
-}
 let LIVE=false,LIVE_GEN=0,SHOT_TIMER=null,SHOT_CHAIN=Promise.resolve();
 function shotMsg(t){const el=document.getElementById('shotmsg');if(el)el.textContent=t||'';}
 // gen 是画面代次：关闭画面/停实时/切换页面将让代次+1，旧截图返回时发现代次变了就丢弃，
@@ -1933,8 +1823,7 @@ async function changeServer(){
  try{
   const placeholder='serverAddr = "127.0.0.1"\nserverPort = 7000\nloginFailExit = false\nauth.method = "token"\nauth.token = ""\ntransport.tcpMux = true\ntransport.tcpMuxKeepaliveInterval = 10\ntransport.heartbeatInterval = 10\ntransport.heartbeatTimeout = 30\ntransport.dialServerTimeout = 10\ntransport.dialServerKeepalive = 15\ntransport.poolCount = 5\n';
   const w=await writeFileAtomic('/data/adb/modules/muse-phone/frpc.toml',placeholder);
-  if(w.ok)await writeFileAtomic('/data/adb/modules/muse-phone/frpc-screen.toml',placeholder.replace('serverPort = 7000','serverPort = 17001'));
-  const r=w.ok?await execOk("chmod 600 /data/adb/modules/muse-phone/frpc.toml /data/adb/modules/muse-phone/frpc-screen.toml && rm -rf /data/adb/muse-screen && rm -f /data/adb/muse-screen.status /data/adb/muse-screen-frpc.log && rm -f /data/adb/muse-root.enabled /data/adb/muse-relay.conf /data/adb/muse-server.conf /data/adb/muse-server-info.conf /data/adb/muse-deploy.status /data/adb/muse-deploy.log /data/adb/muse-deploy.out /data/adb/muse-login.status /data/adb/muse-login.log /data/adb/tunnel.stop /data/adb/.muse-token.* /data/adb/.muse-deploy-rc.* /data/adb/.muse-deploy-ok.* && grep -Fqx 'auth.token = \"\"' /data/adb/modules/muse-phone/frpc.toml && test ! -e /data/adb/muse-server.conf && { pkill frpc; true; }"):w;
+  const r=w.ok?await execOk("chmod 600 /data/adb/modules/muse-phone/frpc.toml && rm -rf /data/adb/muse-screen && rm -f /data/adb/muse-screen.status /data/adb/muse-screen-frpc.log /data/adb/modules/muse-phone/screen.sh /data/adb/modules/muse-phone/screen-cgi.sh /data/adb/modules/muse-phone/screen.html /data/adb/modules/muse-phone/frpc-screen.toml && rm -f /data/adb/muse-root.enabled /data/adb/muse-relay.conf /data/adb/muse-server.conf /data/adb/muse-server-info.conf /data/adb/muse-deploy.status /data/adb/muse-deploy.log /data/adb/muse-deploy.out /data/adb/muse-login.status /data/adb/muse-login.log /data/adb/tunnel.stop /data/adb/.muse-token.* /data/adb/.muse-deploy-rc.* /data/adb/.muse-deploy-ok.* && grep -Fqx 'auth.token = \"\"' /data/adb/modules/muse-phone/frpc.toml && test ! -e /data/adb/muse-server.conf && { pkill frpc; true; }"):w;
   if(!r.ok){msg.style.color='#f87171';msg.textContent='❌ 清除失败，认证仍位于原服务器，请重试';return;}
   AUTHED=false;SSH_OK=false;DEPLOYED=false;CRED=null;SERVER_INFO='';stopLive();
   msg.style.color='#4ade80';msg.textContent='✅ 已清除，正在返回认证向导…';

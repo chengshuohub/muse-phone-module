@@ -54,7 +54,7 @@ if ! acquire_lock; then drop_pass_file; echo DEPLOY_RUNNING; exit 0; fi
 read_pass
 finish(){ echo "$1" > $STATUS; echo "$1"; release_lock; exit 0; }
 # 启动前清旧状态和上次残留的密钥/标记临时文件，防止读到旧结果/旧密钥
-rm -f $STATUS /data/adb/.muse-token.* /data/adb/.muse-screen-token.* /data/adb/.muse-screen-ok.* /data/adb/.muse-deploy-rc.* /data/adb/.muse-deploy-ok.*
+rm -f $STATUS /data/adb/.muse-token.* /data/adb/.muse-deploy-rc.* /data/adb/.muse-deploy-ok.*
 echo RUNNING > $STATUS
 : > $LOG; chmod 600 $LOG 2>/dev/null
 if [ "$PASS_SRC" = argv ]; then echo "密码不得再经参数传递（进程参数中可查看），已拒绝部署；界面须将密码写入 600 文件 /data/adb/.muse-ssh-pass 后再启动" >> $LOG; finish DEPLOY_FAIL; fi
@@ -185,17 +185,7 @@ if [ ! -f "\$MARK" ]; then
     echo "PROGRESS 65% 已备份原 frps 服务文件到 \$BAK_SVC（卸载时恢复）"
   fi
 fi
-# 独立画面入口备份：已有同名配置/服务且不属于本模块时先备份，卸载时恢复。
 BAK_SCREEN_CFG=\$OLD_BAK_SCREEN_CFG; BAK_SCREEN_SVC=\$OLD_BAK_SCREEN_SVC
-if [ -z "\$BAK_SCREEN_CFG" ] && [ -f /etc/frp/frps-screen.toml ] && ! grep -q 'allowPorts.*18770' /etc/frp/frps-screen.toml 2>/dev/null; then
-  BAK_SCREEN_CFG=/etc/frp/frps-screen.toml.bak.\$TS
-  cp /etc/frp/frps-screen.toml "\$BAK_SCREEN_CFG" || { echo "ERROR 备份原画面入口配置失败，已中止部署（未覆盖原配置）"; exit 1; }
-  chmod 600 "\$BAK_SCREEN_CFG" 2>/dev/null || true
-fi
-if [ -z "\$BAK_SCREEN_SVC" ] && [ -f /etc/systemd/system/muse-screen-frps.service ] && ! grep -q 'frps-screen.toml' /etc/systemd/system/muse-screen-frps.service 2>/dev/null; then
-  BAK_SCREEN_SVC=/etc/systemd/system/muse-screen-frps.service.bak.\$TS
-  cp /etc/systemd/system/muse-screen-frps.service "\$BAK_SCREEN_SVC" || { echo "ERROR 备份原画面入口服务文件失败，已中止部署（未覆盖）"; exit 1; }
-fi
 # 稳定性：心跳超时 30 秒（默认 90，半死连接拖太久）、复用通道心跳 10 秒保 NAT、
 # 预建工作连接上限 10（配合设备端 poolCount）。旧服务器重部署一次才生效。
 printf 'bindPort=%s\nproxyBindAddr="127.0.0.1"\nauth.method="token"\nauth.token="%s"\ntransport.heartbeatTimeout=30\ntransport.tcpMuxKeepaliveInterval=10\ntransport.maxPoolCount=10\n' $TPORT "\$TOKEN" > /etc/frp/frps.toml
@@ -226,13 +216,12 @@ if [ -z "\$MODE" ]; then
   sleep 1
   if pgrep -x frps >/dev/null 2>&1; then MODE=nohup; else echo "ERROR frps 进程未能启动，看服务器上 /var/log/frps.log"; exit 1; fi
 fi
-# 独立跨设备画面入口：主 frps 继续 proxyBindAddr=127.0.0.1，全部主转发仅绑服务器本地；
-# 单独 frps 监听 17001 接受画面 frpc，allowPorts 仅允许公开 18770，maxPortsPerClient=1。
-# 画面入口失败不拖垮主隧道，但明确报告且不向设备返回画面密钥，界面将提示重新部署。
-SCREEN_OK=0; SCREEN_MODE=""; SCREEN_TOKEN=""
-stop_screen_frps() {
+# v1.3 同版修复已删除跨设备实时画面：一键部署不再安装独立画面入口。
+# 如旧版曾部署该入口，仅清理本模块托管的服务与配置；部署前已有配置与服务按备份恢复。
+stop_legacy_screen_frps() {
   if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
     systemctl stop muse-screen-frps 2>/dev/null || true
+    systemctl disable muse-screen-frps >/dev/null 2>&1 || true
   fi
   for _p in \$(pgrep -x frps 2>/dev/null); do
     if tr '\\0' ' ' < "/proc/\$_p/cmdline" 2>/dev/null | grep -q 'frps-screen.toml'; then kill "\$_p" 2>/dev/null || true; fi
@@ -242,60 +231,53 @@ stop_screen_frps() {
     if tr '\\0' ' ' < "/proc/\$_p/cmdline" 2>/dev/null | grep -q 'frps-screen.toml'; then kill -9 "\$_p" 2>/dev/null || true; fi
   done
 }
-screen_frps_running() {
+legacy_screen_frps_running() {
   for _p in \$(pgrep -x frps 2>/dev/null); do
     if tr '\\0' ' ' < "/proc/\$_p/cmdline" 2>/dev/null | grep -q 'frps-screen.toml'; then return 0; fi
   done
   return 1
 }
-port_listening() {
-  if command -v ss >/dev/null 2>&1; then ss -tln 2>/dev/null | awk '{print \$4}' | grep -qE ":\$1\$"; return \$?; fi
-  if command -v netstat >/dev/null 2>&1; then netstat -tln 2>/dev/null | awk '{print \$4}' | grep -qE ":\$1\$"; return \$?; fi
-  return 2
-}
-if [ "$TPORT" = 17001 ] || [ "$TPORT" = 18770 ]; then
-  echo "PROGRESS 88% ⚠️ 隧道端口与跨设备画面专用端口冲突，独立画面入口未部署；主隧道不受影响"
-else
-  echo "PROGRESS 88% 部署独立跨设备画面入口（仅公开画面端口 18770）"
-  SCREEN_TOKEN=\$(grep -o 'auth.token *= *"[^"]*"' /etc/frp/frps-screen.toml 2>/dev/null | cut -d'"' -f2)
-  case "\$SCREEN_TOKEN" in ''|*[!A-Za-z0-9._-]*) SCREEN_TOKEN="";; esac
-  [ \${#SCREEN_TOKEN} -lt 8 ] && SCREEN_TOKEN=""
-  if [ -z "\$SCREEN_TOKEN" ]; then SCREEN_TOKEN=\$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \\n'); fi
-  printf 'bindPort=17001\nproxyBindAddr="0.0.0.0"\nallowPorts=[{single=18770}]\nmaxPortsPerClient=1\nauth.method="token"\nauth.token="%s"\ntransport.heartbeatTimeout=30\ntransport.tcpMuxKeepaliveInterval=10\ntransport.maxPoolCount=5\n' "\$SCREEN_TOKEN" > /etc/frp/frps-screen.toml
-  chmod 600 /etc/frp/frps-screen.toml 2>/dev/null || true
-  stop_screen_frps
+RESTORED_SCREEN_CFG=""; RESTORED_SCREEN_SVC=""
+cleanup_legacy_screen_gateway() {
+  _managed=0
+  if [ -f "\$MARK" ] && grep -Eq '^(screen-gateway=1|screen-service-mode=(systemd|nohup)|backup-screen-(config|service)=.+)' "\$MARK" 2>/dev/null; then _managed=1; fi
+  if [ -f /etc/systemd/system/muse-screen-frps.service ] && grep -q 'frps-screen.toml' /etc/systemd/system/muse-screen-frps.service 2>/dev/null; then _managed=1; fi
+  if [ -f /etc/frp/frps-screen.toml ] && grep -q 'allowPorts.*18770' /etc/frp/frps-screen.toml 2>/dev/null; then _managed=1; fi
+  [ "\$_managed" = 1 ] || return 0
+  echo "PROGRESS 88% 清理旧版跨设备画面入口"
+  stop_legacy_screen_frps
+  if [ -n "\$BAK_SCREEN_SVC" ] && [ -f "\$BAK_SCREEN_SVC" ]; then
+    mv "\$BAK_SCREEN_SVC" /etc/systemd/system/muse-screen-frps.service && RESTORED_SCREEN_SVC=1 || return 1
+  elif [ -f /etc/systemd/system/muse-screen-frps.service ] && grep -q 'frps-screen.toml' /etc/systemd/system/muse-screen-frps.service 2>/dev/null; then
+    rm -f /etc/systemd/system/muse-screen-frps.service || return 1
+  fi
+  if [ -n "\$BAK_SCREEN_CFG" ] && [ -f "\$BAK_SCREEN_CFG" ]; then
+    mv "\$BAK_SCREEN_CFG" /etc/frp/frps-screen.toml && RESTORED_SCREEN_CFG=1 || return 1
+  elif [ -f /etc/frp/frps-screen.toml ] && grep -q 'allowPorts.*18770' /etc/frp/frps-screen.toml 2>/dev/null; then
+    rm -f /etc/frp/frps-screen.toml || return 1
+  fi
+  rm -f /var/log/muse-screen-frps.log
   if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
-    if mkdir -p /etc/systemd/system 2>/dev/null && printf '[Unit]\nDescription=Muse screen frp gateway\nAfter=network.target\n[Service]\nExecStart=%s -c /etc/frp/frps-screen.toml\nRestart=always\n[Install]\nWantedBy=multi-user.target\n' "\$FRPS" > /etc/systemd/system/muse-screen-frps.service 2>/dev/null; then
-      systemctl daemon-reload 2>/dev/null || true
+    systemctl daemon-reload 2>/dev/null || true
+    systemctl reset-failed muse-screen-frps 2>/dev/null || true
+    if [ -n "\$RESTORED_SCREEN_SVC" ]; then
       systemctl enable muse-screen-frps >/dev/null 2>&1 || true
-      if systemctl restart muse-screen-frps 2>/dev/null; then
-        sleep 1
-        if [ "\$(systemctl is-active muse-screen-frps 2>/dev/null)" = "active" ] && screen_frps_running; then SCREEN_MODE=systemd; fi
-      fi
+      systemctl restart muse-screen-frps 2>/dev/null || echo "PROGRESS 89% ⚠️ 部署前原画面入口服务已恢复，但未能启动，请在服务器上手动检查"
     fi
   fi
-  if [ -z "\$SCREEN_MODE" ]; then
-    if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then systemctl stop muse-screen-frps 2>/dev/null || true; fi
-    stop_screen_frps
-    nohup "\$FRPS" -c /etc/frp/frps-screen.toml >/var/log/muse-screen-frps.log 2>&1 &
-    sleep 1
-    if screen_frps_running; then SCREEN_MODE=nohup; fi
-  fi
-  if [ -n "\$SCREEN_MODE" ] && grep -qx 'bindPort=17001' /etc/frp/frps-screen.toml && grep -qx 'allowPorts=\[{single=18770}\]' /etc/frp/frps-screen.toml; then
-    _pl=0; port_listening 17001 || _pl=\$?
-    if [ "\$_pl" = 1 ]; then
-      echo "PROGRESS 89% ⚠️ 独立画面入口进程已启动但未检测到 17001 监听，画面直达地址可能无法使用"
-    else
-      SCREEN_OK=1
-      echo "PROGRESS 89% 独立画面入口已部署：控制端口 17001，仅允许公开画面端口 18770"
-    fi
-  else
-    SCREEN_TOKEN=""
-    echo "PROGRESS 89% ⚠️ 独立画面入口启动失败（17001/18770 可能被占用），主隧道不受影响；释放端口后重新部署"
-  fi
+  if [ -z "\$RESTORED_SCREEN_CFG" ] && [ -f /etc/frp/frps-screen.toml ] && grep -q 'allowPorts.*18770' /etc/frp/frps-screen.toml 2>/dev/null; then return 1; fi
+  if [ -z "\$RESTORED_SCREEN_SVC" ] && legacy_screen_frps_running; then return 1; fi
+  echo "PROGRESS 89% 旧版跨设备画面入口已清理"
+  return 0
+}
+if ! cleanup_legacy_screen_gateway; then
+  echo "ERROR 旧版跨设备画面入口清理失败，部署已中止；请在服务器上检查 muse-screen-frps 服务与 /etc/frp/frps-screen.toml"
+  exit 1
 fi
+[ -n "\$BAK_SCREEN_CFG" ] && [ -f "\$BAK_SCREEN_CFG" ] || BAK_SCREEN_CFG=""
+[ -n "\$BAK_SCREEN_SVC" ] && [ -f "\$BAK_SCREEN_SVC" ] || BAK_SCREEN_SVC=""
 # 写本模块标记：卸载仅接受该标记，只删/恢复标记里记录的内容，不动他人装的 frps
-printf 'managed-by=muse-phone\nfrps-path=%s\nfrps-installed-by-module=%s\nbackup-config=%s\nbackup-service=%s\nservice-mode=%s\nbackup-screen-config=%s\nbackup-screen-service=%s\nscreen-service-mode=%s\nscreen-gateway=%s\nscreen-bind-port=17001\nscreen-public-port=18770\n' "\$FRPS" "\$INSTALLED_BY_MODULE" "\$BAK_CFG" "\$BAK_SVC" "\$MODE" "\$BAK_SCREEN_CFG" "\$BAK_SCREEN_SVC" "\$SCREEN_MODE" "\$SCREEN_OK" > "\$MARK"
+printf 'managed-by=muse-phone\nfrps-path=%s\nfrps-installed-by-module=%s\nbackup-config=%s\nbackup-service=%s\nservice-mode=%s\nbackup-screen-config=%s\nbackup-screen-service=%s\nlegacy-screen-config-restored=%s\nlegacy-screen-service-restored=%s\n' "\$FRPS" "\$INSTALLED_BY_MODULE" "\$BAK_CFG" "\$BAK_SVC" "\$MODE" "\$BAK_SCREEN_CFG" "\$BAK_SCREEN_SVC" "\$RESTORED_SCREEN_CFG" "\$RESTORED_SCREEN_SVC" > "\$MARK"
 chmod 600 "\$MARK" 2>/dev/null || true
 echo "PROGRESS 90% 检查服务状态"
 # 报成功前远程自验：进程在、配置端口对；验不过退出码非 0，设备端仅接受退出码+终态
@@ -303,8 +285,6 @@ pgrep -x frps >/dev/null 2>&1 || { echo "ERROR frps 进程不在，部署未成�
 grep -qx 'bindPort=$TPORT' /etc/frp/frps.toml || { echo "ERROR frps 配置端口不正确，部署未成功"; exit 1; }
 grep -qx 'proxyBindAddr="127.0.0.1"' /etc/frp/frps.toml || { echo "ERROR 主隧道转发未限定服务器本地地址，部署未成功"; exit 1; }
 echo MUSE_TOKEN=\$TOKEN
-echo MUSE_SCREEN_OK=\$SCREEN_OK
-if [ "\$SCREEN_OK" = 1 ]; then echo MUSE_SCREEN_TOKEN=\$SCREEN_TOKEN; fi
 echo MUSE_DEPLOY_OK
 exit 0
 REMOTE_EOF
@@ -315,33 +295,26 @@ if [ -n "$TO" ]; then _run="$TO 150"; else _run=""; echo "本设备上无 timeou
 prog 10 连接服务器
 # 远程输出逐行过滤：MUSE_TOKEN 行只进 600 临时文件、绝不写 LOG，其余行照常进日志保进度
 TOKENFILE=/data/adb/.muse-token.$$
-SCREEN_TOKENFILE=/data/adb/.muse-screen-token.$$
-SCREEN_OKFILE=/data/adb/.muse-screen-ok.$$
 RCFILE=/data/adb/.muse-deploy-rc.$$
 OKFILE=/data/adb/.muse-deploy-ok.$$
-: > $TOKENFILE; : > $SCREEN_TOKENFILE; chmod 600 $TOKENFILE $SCREEN_TOKENFILE; rm -f $OKFILE $SCREEN_OKFILE
+: > $TOKENFILE; chmod 600 $TOKENFILE; rm -f $OKFILE
 # 密码走 sshpass -e 环境变量，不进进程参数；$SSHPASS 原是 sshpass 路径，先存再换
 _SP=$SSHPASS; SSHPASS=$PASS; export SSHPASS
 { $_run $_SP -e $SSH $SSH_OPTS -p "$PORT" "$USER@$IP" "$REMOTE" 2>&1; echo $? > $RCFILE; } | while IFS= read -r _line; do
   case "$_line" in
     MUSE_TOKEN=*) echo "${_line#MUSE_TOKEN=}" > $TOKENFILE ;;
-    MUSE_SCREEN_TOKEN=*) printf '%s' "${_line#MUSE_SCREEN_TOKEN=}" > $SCREEN_TOKENFILE ;;
-    MUSE_SCREEN_OK=*) printf '%s' "${_line#MUSE_SCREEN_OK=}" > $SCREEN_OKFILE ;;
     MUSE_DEPLOY_OK) echo ok > $OKFILE ;;
     *) echo "$_line" >> $LOG ;;
   esac
 done
 unset SSHPASS; SSHPASS=$_SP
-RC=$(cat $RCFILE 2>/dev/null); TOKEN=$(cat $TOKENFILE 2>/dev/null); SCREEN_TOKEN=$(cat $SCREEN_TOKENFILE 2>/dev/null); SCREEN_OK=$(cat $SCREEN_OKFILE 2>/dev/null)
+RC=$(cat $RCFILE 2>/dev/null); TOKEN=$(cat $TOKENFILE 2>/dev/null)
 DEPLOY_MARKER=""; [ -s "$OKFILE" ] && DEPLOY_MARKER=1
-rm -f $TOKENFILE $SCREEN_TOKENFILE $SCREEN_OKFILE $RCFILE $OKFILE
+rm -f $TOKENFILE $RCFILE $OKFILE
 [ "$RC" = "124" ] && echo "部署超时（150秒）：连接未能建立。登录已自动经本设备本地代理（见上方「SSH 连接方式」），请确认代理已开启、节点可连通，且代理规则未将服务器 IP 设置为 DIRECT；未经代理时开启飞行模式更换出口后重试" >> $LOG
 # 密钥格式校验：仅接受字母数字和 . _ -，长度至少 8（服务器上已有配置中的怪密钥不带回设备）
 case "$TOKEN" in ''|*[!A-Za-z0-9._-]*) TOKEN="" ;; esac
 [ ${#TOKEN} -lt 8 ] && TOKEN=""
-case "$SCREEN_TOKEN" in ''|*[!A-Za-z0-9._-]*) SCREEN_TOKEN="" ;; esac
-[ ${#SCREEN_TOKEN} -lt 8 ] && SCREEN_TOKEN=""
-[ "$SCREEN_OK" = 1 ] && [ -n "$SCREEN_TOKEN" ] || SCREEN_OK=0
 # 成功判定仅接受状态终态+退出码：远程退出码 0 + 终态标记文件 + 有效密钥，缺一不可。
 # 不认日志中的 active 等短语（banner/MOTD 能伪造）；远程脚本自验进程/配置后才
 # 输出终态标记并 exit 0，认证失败/中途断掉时退出码非 0，伪造短语也判失败。
@@ -349,7 +322,7 @@ if [ "$RC" = "0" ] && [ -n "$DEPLOY_MARKER" ] && [ -n "$TOKEN" ]; then
   # 写 muse-server.conf 走同目录临时文件（600）校验后原子 mv，读方看不到半成品，
   # 写失败也不 clobber 旧认证配置
   _conftmp=/data/adb/.muse-server.conf.tmp.$$
-  if (umask 077; { printf 'server=%s\nport=%s\ntoken=%s\n' "$IP" "$TPORT" "$TOKEN"; if [ "$SCREEN_OK" = 1 ]; then printf 'screen_token=%s\nscreen_port=17001\n' "$SCREEN_TOKEN"; fi; } > "$_conftmp") \
+  if (umask 077; { printf 'server=%s\nport=%s\nssh_port=%s\ntoken=%s\n' "$IP" "$TPORT" "$PORT" "$TOKEN"; } > "$_conftmp") \
      && chmod 600 "$_conftmp" \
      && grep -Fqx "server=$IP" "$_conftmp" \
      && grep -Fqx "port=$TPORT" "$_conftmp" \
@@ -358,7 +331,7 @@ if [ "$RC" = "0" ] && [ -n "$DEPLOY_MARKER" ] && [ -n "$TOKEN" ]; then
      && grep -Fqx "server=$IP" /data/adb/muse-server.conf \
      && grep -Fqx "port=$TPORT" /data/adb/muse-server.conf; then
     prog 100 部署完成
-    if [ "$SCREEN_OK" = 1 ]; then echo "$(date '+%F %T') 部署成功，密钥已自动获取；独立画面入口已部署（控制端口 17001，仅公开画面端口 18770）" >> $LOG; else echo "$(date '+%F %T') 部署成功，密钥已自动获取；独立画面入口未部署成功，跨设备画面直达地址暂不可用，释放服务器 17001/18770 后重新部署" >> $LOG; fi; finish DEPLOY_OK
+    echo "$(date '+%F %T') 部署成功，密钥已自动获取" >> $LOG; finish DEPLOY_OK
   else
     rm -f "$_conftmp"
     echo "$(date '+%F %T') 服务器部署已完成，但设备保存配置失败（写 muse-server.conf 出错），重试部署" >> $LOG; finish DEPLOY_FAIL

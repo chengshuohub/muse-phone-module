@@ -174,7 +174,7 @@ fi
 
 # 权限：脚本/frpc 可执行；frpc.toml 里有密钥，600 不给其他应用读
 chmod 755 "$MODPATH"/*.sh "$MODPATH/frpc" "$MODPATH/sshproxy" 2>/dev/null
-chmod 600 "$MODPATH/frpc.toml" "$MODPATH/frpc-screen.toml" 2>/dev/null
+chmod 600 "$MODPATH/frpc.toml" 2>/dev/null
 [ -d "$MODPATH/sshbin" ] && chmod -R 755 "$MODPATH/sshbin" 2>/dev/null
 # 已保存的服务器配置中有 token，升级时顺手收紧权限（内容不动）
 [ -f /data/adb/muse-server.conf ] && chmod 600 /data/adb/muse-server.conf 2>/dev/null
@@ -182,7 +182,7 @@ chmod 600 "$MODPATH/frpc.toml" "$MODPATH/frpc-screen.toml" 2>/dev/null
 
 # 关键文件校验：缺了明确提示，不会误报安装完成整
 _missing=""
-for _f in service.sh gen.sh scan.sh serverinfo.sh action.sh webui.sh webui-cgi.sh screen.sh screen-cgi.sh screen.html hotupdate.sh frpc frpc.toml frpc-screen.toml; do
+for _f in service.sh gen.sh scan.sh serverinfo.sh action.sh webui.sh webui-cgi.sh latency.sh hotupdate.sh frpc frpc.toml; do
   [ -e "$MODPATH/$_f" ] || _missing="$_missing $_f"
 done
 if [ -n "$_missing" ]; then

@@ -10,9 +10,6 @@ CONF=/data/adb/muse-server.conf
 GENSTATUS=/data/adb/muse-gen.status
 LOCKDIR=/data/adb/muse-gen.lock
 TMP=$MODDIR/.frpc.toml.tmp.$$
-SCREEN_TMP=$MODDIR/.frpc-screen.toml.tmp.$$
-SCREEN_ENTRY=off
-SCREEN_DETAIL="跨设备画面未开启"
 LOCK_TOKEN="$$-$(date +%s 2>/dev/null)"
 HAVE_LOCK=0
 PROXY_LIST=""; PROXY_N=0; SWITCH_SOURCE=unknown
@@ -61,8 +58,6 @@ write_gen_status() { # $1=result $2=detail
     echo "relay=$RELAY_MODE"
     echo "relay_host=$RELAY_HOST"
     echo "relay_port=$RELAY_PORT"
-    echo "screen_entry=$SCREEN_ENTRY"
-    echo "screen_detail=$(clean_val "$SCREEN_DETAIL")"
     echo "updated=$(date +%s 2>/dev/null)"
   } > "$_stmp" 2>/dev/null && chmod 600 "$_stmp" 2>/dev/null && mv "$_stmp" "$GENSTATUS" 2>/dev/null
   rm -f "$_stmp"
@@ -109,7 +104,7 @@ release_gen_lock() {
   HAVE_LOCK=0
 }
 cleanup() {
-  rm -f "$TMP" "$SCREEN_TMP"
+  rm -f "$TMP"
   release_gen_lock
 }
 trap cleanup EXIT INT TERM
@@ -120,8 +115,7 @@ if ! acquire_gen_lock; then
 fi
 
 : > "$TMP" || { echo "gen: 无法创建临时文件 $TMP" >&2; exit 1; }
-: > "$SCREEN_TMP" || { echo "gen: 无法创建临时文件 $SCREEN_TMP" >&2; exit 1; }
-chmod 600 "$TMP" "$SCREEN_TMP" 2>/dev/null
+chmod 600 "$TMP" 2>/dev/null
 
 SERVER=$(trim "$(getconf server)")
 SPORT_RAW=$(trim "$(getconf port)")
@@ -150,15 +144,14 @@ transport.dialServerKeepalive = 15
 transport.poolCount = 5
 EOF2
   if [ -s "$TMP" ] && mv "$TMP" "$MODDIR/frpc.toml"; then
-    printf 'serverAddr = "127.0.0.1"\nserverPort = 17001\nloginFailExit = false\nauth.method = "token"\nauth.token = ""\n' > "$SCREEN_TMP" && mv "$SCREEN_TMP" "$MODDIR/frpc-screen.toml"
-    chmod 600 "$MODDIR/frpc.toml" "$MODDIR/frpc-screen.toml" 2>/dev/null
+    chmod 600 "$MODDIR/frpc.toml" 2>/dev/null
+    rm -f "$MODDIR/frpc-screen.toml"
   else
     echo "gen: 占位配置写入失败" >&2
     write_gen_status error "占位配置写入失败"
     exit 1
   fi
   echo "gen: 服务器配置未认证或非法（server/port/token），不生成代理" >&2
-  SCREEN_ENTRY=unauthenticated; SCREEN_DETAIL="服务器配置未认证，跨设备画面入口未生成"
   write_gen_status unauthenticated "服务器配置未认证或非法，不生成代理"
   exit 1
 fi
@@ -233,7 +226,7 @@ if [ -f /data/adb/muse-defports.conf ]; then
   done < /data/adb/muse-defports.conf
 fi
 
-SW_ADB=0; SW_AGH=0; SW_PROXY=0; SW_MIHOMO=0; SW_RD=0; SW_SSH=0; SW_FILES=0; SW_SCREEN=0
+SW_ADB=0; SW_AGH=0; SW_PROXY=0; SW_MIHOMO=0; SW_RD=0; SW_SSH=0; SW_FILES=0
 SWITCH_SOURCE=default_adb_only
 if [ -f /data/adb/muse-switch.conf ] && [ -s /data/adb/muse-switch.conf ]; then
   _valid=0
@@ -248,7 +241,7 @@ if [ -f /data/adb/muse-switch.conf ] && [ -s /data/adb/muse-switch.conf ]; then
       proxy) SW_PROXY=$v; _valid=1;; mihomo) SW_MIHOMO=$v; _valid=1;;
       rustdesk) SW_RD=$v; _valid=1;; ssh) SW_SSH=$v; _valid=1;;
       files) SW_FILES=$v; _valid=1;;
-      screen) SW_SCREEN=$v; _valid=1;;
+      screen) ;; # 旧版开关项已删除，忽略残留配置
       *) add_conflict "开关配置中无法识请勿的项 $k，已忽略";;
     esac
   done < /data/adb/muse-switch.conf
@@ -273,10 +266,6 @@ emit() { # $1=name $2=localPort $3=remotePort $4=来源说明
   fi
   if [ "$rp" = "$SPORT" ]; then
     add_conflict "$4（$1）服务器端口 $rp 是隧道服务本身的端口，无法占用，未转发"
-    return 1
-  fi
-  if [ "$lp" = 18770 ] || [ "$rp" = 18770 ] || [ "$rp" = 17001 ]; then
-    add_conflict "$4（$1）端口与跨设备实时画面专用端口冲突（本机 18770、服务器 18770/17001），未转发"
     return 1
   fi
   case " $USED_NAME " in *" $1 "*)
@@ -319,43 +308,8 @@ for conf in /data/adb/muse-scan-ports.conf /data/adb/muse-ports.conf; do
   done < "$conf"
 done
 
-# 跨设备画面使用独立 frpc 与独立服务器入口：主 frps 的 proxyBindAddr 固定为
-# 127.0.0.1，全部主隧道转发仅绑定服务器本地；独立画面 frps 以 allowPorts
-# 仅允许 18770 一个公开端口。未部署独立入口时明确报告，不生成公开转发。
-SCREEN_TOKEN=$(trim "$(getconf screen_token)")
-SCREEN_PORT_RAW=$(trim "$(getconf screen_port)"); [ -z "$SCREEN_PORT_RAW" ] && SCREEN_PORT_RAW=17001
-SCREEN_PORT=$(valid_port "$SCREEN_PORT_RAW")
-if [ "$SW_SCREEN" = 1 ] && [ -n "$SCREEN_TOKEN" ] && ! is_placeholder "$SCREEN_TOKEN" && [ "$SCREEN_PORT" = 17001 ] && [ "$SPORT" != 17001 ] && [ "$SPORT" != 18770 ]; then
-  cat > "$SCREEN_TMP" <<EOF2
-serverAddr = "$(toml_escape "$SERVER")"
-serverPort = 17001
-loginFailExit = false
-auth.method = "token"
-auth.token = "$(toml_escape "$SCREEN_TOKEN")"
-transport.tcpMux = true
-transport.tcpMuxKeepaliveInterval = 10
-transport.heartbeatInterval = 10
-transport.heartbeatTimeout = 30
-transport.dialServerTimeout = 10
-transport.dialServerKeepalive = 15
-transport.poolCount = 5
-[[proxies]]
-name = "screen"
-type = "tcp"
-localIP = "127.0.0.1"
-localPort = 18770
-remotePort = 18770
-EOF2
-  SCREEN_ENTRY=ready; SCREEN_DETAIL="独立画面入口配置已生成"
-elif [ "$SW_SCREEN" = 1 ]; then
-  printf 'serverAddr = "127.0.0.1"\nserverPort = 17001\nloginFailExit = false\nauth.method = "token"\nauth.token = ""\n' > "$SCREEN_TMP"
-  SCREEN_ENTRY=missing_gateway; SCREEN_DETAIL="服务器独立画面入口尚未部署，请重新执行一键部署"
-  add_conflict "跨设备实时画面服务器入口尚未部署，未公开画面端口；请在向导中重新执行一键部署"
-else
-  printf 'serverAddr = "127.0.0.1"\nserverPort = 17001\nloginFailExit = false\nauth.method = "token"\nauth.token = ""\n' > "$SCREEN_TMP"
-  SCREEN_ENTRY=off; SCREEN_DETAIL="跨设备画面未开启"
-fi
-chmod 600 "$SCREEN_TMP" 2>/dev/null
+# v1.3 同版修复已删除跨设备实时画面，清理旧版独立隧道配置。
+rm -f "$MODDIR/frpc-screen.toml"
 if [ ! -s "$TMP" ] || ! grep -q '^serverAddr' "$TMP"; then
   echo "gen: 生成的配置不完整，保留旧配置不动" >&2
   write_gen_status error "生成的配置不完整，保留旧配置"
@@ -367,13 +321,6 @@ if ! mv "$TMP" "$MODDIR/frpc.toml"; then
   exit 1
 fi
 chmod 600 "$MODDIR/frpc.toml" 2>/dev/null
-if ! mv "$SCREEN_TMP" "$MODDIR/frpc-screen.toml"; then
-  echo "gen: 原子替换 frpc-screen.toml 失败" >&2
-  SCREEN_ENTRY=error; SCREEN_DETAIL="独立画面入口配置写入失败"
-  write_gen_status error "独立画面入口配置写入失败"
-  exit 1
-fi
-chmod 600 "$MODDIR/frpc-screen.toml" 2>/dev/null
 
 if [ "$CONFLICT_N" -gt 0 ]; then
   echo "gen: 已生成 $PROXY_N 个转发，$CONFLICT_N 项冲突/非法未转发（见上）" >&2
