@@ -153,7 +153,9 @@ apply_dir() {
   set_status 20 "备份当前版本"
   _bak=/data/adb/muse-phone-backup
   _manifest=/data/adb/.muse-hotupdate-manifest.$$
+  _had_live=0
   if [ -d "$LIVE" ]; then
+    _had_live=1
     list_files "$LIVE" "$_manifest"
     rm -rf "$_bak"
     if ! copy_tree "$LIVE" "$_bak" 0; then
@@ -167,9 +169,14 @@ apply_dir() {
   # 先停服务再覆盖：frpc 正在运行时覆盖它的二进制必失败（就是栽在这）
   stop_service
   if ! copy_tree "$_src" "$LIVE" 1; then
-    log_h "❌ 覆盖新版文件失败，正在回滚旧版（原因：$(tail -n 1 "$ERRLOG" 2>/dev/null)）"
-    rollback_live "$_bak" "$_manifest"
-    _t0=$(date +%s 2>/dev/null); start_service "$_t0"
+    if [ "$_had_live" = 1 ]; then
+      log_h "❌ 覆盖新版文件失败，正在回滚旧版（原因：$(tail -n 1 "$ERRLOG" 2>/dev/null)）"
+      rollback_live "$_bak" "$_manifest"
+      _t0=$(date +%s 2>/dev/null); start_service "$_t0"
+    else
+      log_h "❌ 首次安装落文件失败，清理未完成的运行目录（原因：$(tail -n 1 "$ERRLOG" 2>/dev/null)）"
+      stop_service; rm -rf "$LIVE"
+    fi
     rm -f "$_manifest"; return 1
   fi
   # 禁用标记保留：新版包里没有，不能因为覆盖被清掉
@@ -179,18 +186,29 @@ apply_dir() {
   [ -d "$LIVE/sshbin" ] && chmod -R 755 "$LIVE/sshbin" 2>/dev/null
   # 覆盖后核对版本真的换了，不对就回滚，不报假成功
   if [ "$(prop_val "$LIVE" versionCode)" != "$_newcode" ]; then
-    log_h "❌ 覆盖后版本没对上（期望 $_newver），正在回滚旧版"
-    rollback_live "$_bak" "$_manifest"
-    _t0=$(date +%s 2>/dev/null); start_service "$_t0"
+    if [ "$_had_live" = 1 ]; then
+      log_h "❌ 覆盖后版本没对上（期望 $_newver），正在回滚旧版"
+      rollback_live "$_bak" "$_manifest"
+      _t0=$(date +%s 2>/dev/null); start_service "$_t0"
+    else
+      log_h "❌ 首次安装后版本没对上（期望 $_newver），清理未完成的运行目录"
+      stop_service; rm -rf "$LIVE"
+    fi
     rm -f "$_manifest"; return 1
   fi
   set_status 60 "重启服务（不用重启手机）"
   _t0=$(date +%s 2>/dev/null)
   if start_service "$_t0"; then
     _state=$(grep '^label=' /data/adb/muse-tunnel.status 2>/dev/null | head -n 1 | cut -d= -f2-)
-    set_status 100 "热更新完成 $_newver，隧道状态：$_state"
-    log_h "✅ 热更新完成：$_newver 已生效，不用重启手机（隧道状态：$_state）"
+    set_status 100 "安装完成 $_newver，隧道状态：$_state"
+    log_h "✅ 安装完成：$_newver 已生效，不用重启手机（隧道状态：$_state）"
     rm -f "$_manifest"; return 0
+  fi
+  if [ "$_had_live" != 1 ]; then
+    log_h "❌ 首次安装服务没起来，清理未完成的运行目录；重启手机后按正常流程生效"
+    set_status 100 "首次安装直接启动失败，重启后生效"
+    stop_service; rm -rf "$LIVE"
+    rm -f "$_manifest"; return 1
   fi
   log_h "❌ 新版服务没起来，正在回滚旧版"
   set_status 80 "新版没起来，回滚旧版"

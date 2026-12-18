@@ -190,26 +190,41 @@ if [ -n "$_missing" ]; then
   ui_print " 隧道可能起不来，建议重新下载安装包再装一次。"
 fi
 
-# 热更新：升级安装时直接把新版覆盖到正在运行的模块目录并重启服务，
-# 装完立刻生效，不用重启手机。首次安装（还没有正在运行的模块）仍需重启一次。
-# 防火墙和 ADB 由 service.sh 按「先防火墙校验、后开 ADB」的顺序处理，热更新重启走同一条路。
+# 直接生效：管理器里刷入（正常开机状态）时，不分首次安装还是升级，
+# 都把文件落到运行目录并拉起服务，装完立刻生效，不用重启手机。
+# 防火墙和 ADB 由 service.sh 按「先防火墙校验、后开 ADB」的顺序处理。
+# 恢复模式刷入、文件不完整或直接启动失败时如实提示重启后生效，不假报。
 LIVE=/data/adb/modules/muse-phone
-if [ "$BOOTMODE" = true ] && [ -d "$LIVE" ] && [ "$MODPATH" != "$LIVE" ] && [ -z "$_missing" ]; then
-  ui_print " "
-  ui_print " 热更新中：覆盖新版并重启服务，不用重启手机…"
-  sh "$MODPATH/hotupdate.sh" apply "$MODPATH" > /data/local/tmp/muse-hotupdate-install.log 2>&1
-  _hot_rc=$?
-  while IFS= read -r _line; do ui_print " $_line"; done < /data/local/tmp/muse-hotupdate-install.log
-  if [ "$_hot_rc" = 0 ]; then
-    ui_print " ✅ 热更新完成，新版已生效，不用重启手机。"
-    ui_print " 打开模块就是新版界面；隧道几秒内自动重连。"
-    # 安装器还会把这次安装记成「待重启生效」；新版其实已经在跑，
-    # 等安装器退出后清掉待生效标记，下次安装就不会被拦（版本对得上才清）。
-    _vc=$(grep '^versionCode=' "$MODPATH/module.prop" 2>/dev/null | head -n 1 | cut -d= -f2-)
-    nohup sh -c "sleep 15; _lvc=\$(grep '^versionCode=' $LIVE/module.prop 2>/dev/null | head -n 1 | cut -d= -f2-); if [ \"\$_lvc\" = \"$_vc\" ]; then rm -rf /data/adb/modules_update/muse-phone; rm -f $LIVE/update; echo \"\$(date '+%F %T') 已清待重启标记（热更新已生效）\" >> /data/adb/muse-hotupdate.log; fi" >/dev/null 2>&1 &
+if [ "$BOOTMODE" = true ] && [ "$MODPATH" != "$LIVE" ] && [ -z "$_missing" ]; then
+  if [ -f "$LIVE/disable" ]; then
+    ui_print " "
+    ui_print " 模块当前处于禁用状态，没有擅自启动服务。"
+    ui_print " 在管理器里启用后重启手机，新版按正常流程生效。"
   else
-    ui_print " ⚠️ 热更新没成功（已自动回滚旧版，服务照常跑）。"
-    ui_print " 重启手机后新版会按正常流程生效。"
+    _first=0; [ -d "$LIVE" ] || _first=1
+    ui_print " "
+    if [ "$_first" = 1 ]; then
+      ui_print " 首次安装直接启动服务，不用重启手机…"
+    else
+      ui_print " 热更新中：覆盖新版并重启服务，不用重启手机…"
+    fi
+    sh "$MODPATH/hotupdate.sh" apply "$MODPATH" > /data/local/tmp/muse-hotupdate-install.log 2>&1
+    _hot_rc=$?
+    while IFS= read -r _line; do ui_print " $_line"; done < /data/local/tmp/muse-hotupdate-install.log
+    if [ "$_hot_rc" = 0 ]; then
+      ui_print " ✅ 安装完成，服务已启动，不用重启手机。"
+      ui_print " 直接打开模块走向导；已认证过的直接进主界面，不用重走向导。"
+      # 安装器还会把这次安装记成「待重启生效」；新版其实已经在跑，
+      # 等安装器退出后清掉待生效标记，下次安装就不会被拦（版本对得上才清）。
+      _vc=$(grep '^versionCode=' "$MODPATH/module.prop" 2>/dev/null | head -n 1 | cut -d= -f2-)
+      nohup sh -c "sleep 15; _lvc=\$(grep '^versionCode=' $LIVE/module.prop 2>/dev/null | head -n 1 | cut -d= -f2-); if [ \"\$_lvc\" = \"$_vc\" ]; then rm -rf /data/adb/modules_update/muse-phone; rm -f $LIVE/update; echo \"\$(date '+%F %T') 已清待重启标记（安装已直接生效）\" >> /data/adb/muse-hotupdate.log; fi" >/dev/null 2>&1 &
+    elif [ "$_first" = 1 ]; then
+      ui_print " ⚠️ 首次安装直接启动没成功，没有假报成功。"
+      ui_print " 重启手机后模块会按正常流程生效，再打开走向导。"
+    else
+      ui_print " ⚠️ 热更新没成功（已自动回滚旧版，服务照常跑）。"
+      ui_print " 重启手机后新版会按正常流程生效。"
+    fi
   fi
 else
   ui_print " 安装完成，重启后打开模块。已认证过的直接进主界面，不用重走向导。"
