@@ -5,7 +5,7 @@ body{margin:0;padding:18px 16px 32px;font-family:-apple-system,"PingFang SC","Mi
 .logo{width:62px;height:62px;margin:0 auto 10px;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;color:#fff;background:linear-gradient(135deg,#38bdf8,#6366f1 55%,#c026d3);box-shadow:0 12px 32px rgba(99,102,241,.55),inset 0 1px 0 rgba(255,255,255,.45)}
 .header h1{font-size:25px;margin:0;letter-spacing:1px;background:linear-gradient(90deg,#fff,#a5b4fc,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}
 .header p{color:#9fb0d0;font-size:13px;margin:7px 0 0}
-.ver{display:inline-block;margin-top:9px;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:700;color:#c7d2fe;background:rgba(99,102,241,.22);border:1px solid rgba(129,140,248,.45)}
+.ver{cursor:pointer;display:inline-block;margin-top:9px;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:700;color:#c7d2fe;background:rgba(99,102,241,.22);border:1px solid rgba(129,140,248,.45)}
 .tabs{display:flex;gap:7px;margin-bottom:16px;position:sticky;top:0;padding:10px 2px;z-index:10;background:rgba(11,16,38,.82);backdrop-filter:blur(14px);border-radius:18px}
 .tab{flex:1;padding:9px 0 8px;text-align:center;border-radius:14px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.07);color:#9fb0d0;font-size:13px;font-weight:700;cursor:pointer;transition:.2s}
 .tab i{display:block;font-style:normal;font-size:17px;margin-bottom:2px}
@@ -131,9 +131,51 @@ body.pureblack .scrollbox{background:#050505}
 .ngbody{display:none;padding:0 2px 8px 12px;border-left:2px solid rgba(129,140,248,.35);margin:0 0 8px 6px}
 .ngroup.open .ngbody{display:block}
 .ngroup.open .ngarrow{transform:rotate(180deg)}
+.ver:active{transform:scale(.96)}#vermsg{min-height:18px;margin-top:6px;font-size:12.5px;color:#9fb0d0;text-align:center}.foldhead{width:100%;text-align:left}.foldbody{display:none}.foldbody.open{display:block}
+
+/* v5.6 flat, compact, bottom nav */
+:root{--bg:#0d1117;--card:#161b22;--line:rgba(255,255,255,.10);--muted:#9fb0d0}
+body{background:var(--bg)!important;padding:12px 14px 92px}
+body.monet{background:color-mix(in srgb,var(--accent) 14%,#0d1117)!important}
+body.pureblack{background:#000!important}
+.header{display:flex;align-items:center;gap:12px;text-align:left;margin:2px 0 12px;flex-wrap:wrap}
+.logo{width:42px;height:42px;margin:0;border-radius:13px;font-size:21px;box-shadow:none;background:var(--accent)}
+.header h1{font-size:19px;background:none;-webkit-background-clip:initial;color:#f1f5ff}
+.header p{display:none}
+.ver{margin-top:0;margin-left:auto}
+#vermsg{flex-basis:100%;text-align:left;margin-top:2px}
+.tabs{position:fixed;left:10px;right:10px;bottom:10px;top:auto;margin:0;padding:6px;z-index:60;background:rgba(13,17,23,.96);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(10px)}
+body.pureblack .tabs{background:rgba(0,0,0,.96)}
+.tab{padding:7px 0 6px;border-radius:14px;background:transparent;border-color:transparent}
+.tab i{font-size:16px}
+.tab.active{background:var(--accent);box-shadow:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:none}
+.card:before{display:none}
+body.monet .card{background:color-mix(in srgb,var(--accent) 10%,var(--card))}
+.card h2 .ic{background:rgba(255,255,255,.08);border-color:var(--line)}
+button{background:var(--accent);box-shadow:none;border-radius:14px}
+button:active{transform:scale(.98)}
+input{background:rgba(0,0,0,.35);border-color:var(--line);box-shadow:none}
+.toolnav{flex-wrap:wrap;overflow:visible;padding-bottom:0}
+.toolnav button{flex:1 1 22%;padding:9px 6px;font-size:13px;white-space:nowrap}
+.toolnav button.active{background:var(--accent);box-shadow:none}
+.toolcat{display:none!important}
+.subnav{display:flex;gap:7px;flex-wrap:wrap;overflow:visible;margin-bottom:12px}
+.subnav button{flex:1 1 22%;width:auto;padding:9px 6px;font-size:13px;white-space:nowrap;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);box-shadow:none}
+.subnav button.active{background:var(--accent);border-color:transparent;color:#fff}
+.descfold{display:none}
+.descfold.open{display:block}
+.descbtn{width:auto;padding:5px 12px;font-size:12.5px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);margin:0 0 10px}
+.preset-row{display:flex;gap:8px;flex-wrap:wrap}
+.preset-btn{width:auto;flex:1;min-width:30%;padding:10px 6px;font-size:13px;border-radius:12px;color:#fff;border:2px solid transparent}
+.preset-btn.sel{border-color:#fff}
+#totalprog{bottom:86px}
+.fstep,.fbox{background:rgba(255,255,255,.05);border-color:var(--line)}
+.fstep b{box-shadow:none;background:var(--accent)}
+.wzdot.cur b{box-shadow:none;background:var(--accent)}
 </style></head><body class="locked">
 <div id="totalprog"><div class="tp-row"><span id="totalproglabel">处理中</span><span id="totalprogpct">0%</span></div><div class="tp-track"><div id="totalprogbar"></div></div></div>
-<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>让 Muse 操作这台手机</p><span class="ver">v5.4</span></div>
+<div class="header"><div class="logo">M</div><h1>Muse 手机助手</h1><p>让 Muse 操作这台手机</p><span class="ver" id="verBadge" title="点一下检测是不是最新版本" onclick="checkLatest()">v5.7 · 点检测更新</span><div id="vermsg"></div></div>
 <div class="tabs">
 <div class="tab active" onclick="showTab(0,this)"><i>●</i>状态</div>
 <div class="tab" onclick="showTab(1,this)"><i>⇄</i>连接</div>
@@ -196,17 +238,19 @@ body.pureblack .scrollbox{background:#050505}
 </div>
 </div>
 <div class="card gated" id="genwarn" style="display:none;border-color:rgba(251,191,36,.55)"><h2><span class="ic">⚠️</span>隧道配置生成失败</h2><p id="genwarnmsg" style="color:#fbbf24;font-size:13px;line-height:1.7;margin:0 0 12px"></p><div class="grid"><button onclick="retryGen()">重试生成配置</button><button onclick="gotoChangeServer()" style="background:linear-gradient(135deg,#f59e0b,#d97706)">换服务器重新认证</button></div></div>
-<div class="card gated"><h2><span class="ic">💚</span>运行状态<button class="refreshbtn" onclick="load(true)">↻ 刷新</button></h2><div id="status">加载中…</div></div>
-<div class="card gated"><h2><span class="ic">🔀</span>端口转发<button class="refreshbtn" onclick="load()">↻ 刷新</button></h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">这里只展示已开启的转发；开关开着、手机服务开着、隧道连着，三样都齐才显示「已通」。没开启的不在这里显示，去「连接」页勾选。</p><div id="ports">加载中…</div></div>
-<div class="card gated"><h2><span class="ic">🎛️</span>控制</h2><div class="grid">
+<div class="subnav gated" id="subnav0"><button class="active" data-sub="overview" onclick="showSub(0,'overview',this)">概览</button><button data-sub="tunnel" onclick="showSub(0,'tunnel',this)">隧道控制</button></div>
+<div class="card gated" data-subcat="0-overview"><h2><span class="ic">💚</span>运行状态<button class="refreshbtn" onclick="load(true)">↻ 刷新</button></h2><div id="status">加载中…</div></div>
+<div class="card gated" data-subcat="0-overview"><h2><span class="ic">🔀</span>端口转发</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">这里只展示已开启的转发；开关开着、手机服务开着、隧道连着，三样都齐才显示「已通」。没开启的不在这里显示，去「连接」页勾选。</p><div id="ports">加载中…</div></div>
+<div class="card gated" data-subcat="0-tunnel" style="display:none"><h2><span class="ic">🎛️</span>控制</h2><div class="grid">
 <button onclick="act('restart')">重启隧道</button>
 <button onclick="act('stop')" style="background:linear-gradient(135deg,#ef4444,#dc2626)">停止隧道</button>
 <button onclick="act('wifi')" style="background:linear-gradient(135deg,#f59e0b,#d97706)">仅 WiFi 连接</button>
 <button onclick="act('all')" style="background:linear-gradient(135deg,#64748b,#475569)">所有网络连接</button>
 </div><div id="msg" style="text-align:center;color:#4ade80;font-size:13px;margin-top:10px"></div></div>
-</div><div class="page gated" id="page1"><div class="card" id="portcfgwarn" style="display:none;border-color:rgba(251,191,36,.55)"><h2><span class="ic">⚠️</span>端口配置没加载出来</h2><p id="portcfgwarnmsg" style="color:#fbbf24;font-size:13px;line-height:1.7;margin:0 0 12px"></p><button onclick="loadPortCfg(true)">重新加载端口配置</button></div><div class="card"><h2><span class="ic">🔌</span>谁连着手机<button class="refreshbtn" onclick="loadAdb()">↻ 刷新</button></h2><p class="desc2">现在正连着这台手机的，是谁。</p><div id="adbconns">加载中…</div></div>
-<div class="card"><h2><span class="ic">🕘</span>连接历史<button class="refreshbtn" onclick="loadAdb()">↻ 刷新</button></h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">连上、断开都记在这里，方便你监督。重复的会合并显示。</p><div id="adbhist" class="histbox">加载中…</div></div>
-<div class="card"><h2><span class="ic">🔌</span>端口<button class="refreshbtn" onclick="loadPortCfg(true)">↻ 刷新</button></h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">一个列表管全部端口：上面是常用服务，下面是扫描发现的其他服务。勾选要让 Muse 能用的，点最下面「保存全部端口」一起生效。操作手机必需；远程桌面、命令行这类高风险的，不用就别开。</p>
+</div><div class="page gated" id="page1"><div class="card" id="portcfgwarn" style="display:none;border-color:rgba(251,191,36,.55)"><h2><span class="ic">⚠️</span>端口配置没加载出来</h2><p id="portcfgwarnmsg" style="color:#fbbf24;font-size:13px;line-height:1.7;margin:0 0 12px"></p><button onclick="loadPortCfg(true)">重新加载端口配置</button></div><div class="subnav" id="subnav1"><button class="active" data-sub="who" onclick="showSub(1,'who',this)">谁连着</button><button data-sub="hist" onclick="showSub(1,'hist',this)">连接历史</button><button data-sub="ports" onclick="showSub(1,'ports',this)">端口</button><button data-sub="custom" onclick="showSub(1,'custom',this)">自定义端口</button></div>
+<div class="card" data-subcat="1-who"><h2><span class="ic">🔌</span>谁连着手机<button class="refreshbtn" onclick="loadAdb()">↻ 刷新</button></h2><p class="desc2">现在正连着这台手机的，是谁。</p><div id="adbconns">加载中…</div></div>
+<div class="card" data-subcat="1-hist" style="display:none"><h2><span class="ic">🕘</span>连接历史</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">连上、断开都记在这里，方便你监督。重复的会合并显示。</p><div id="adbhist" class="histbox">加载中…</div></div>
+<div class="card" data-subcat="1-ports" style="display:none"><h2><span class="ic">🔌</span>端口<button class="refreshbtn" onclick="loadPortCfg(true)">↻ 刷新</button></h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">一个列表管全部端口：上面是常用服务，下面是扫描发现的其他服务。勾选要让 Muse 能用的，点最下面「保存全部端口」一起生效。操作手机必需；远程桌面、命令行这类高风险的，不用就别开。</p>
 <h2 style="font-size:15px"><span class="ic">✅</span>常用服务</h2>
 <div id="portswitch"></div><div id="switchmsg" style="text-align:center;color:#4ade80;font-size:13px;margin-top:10px"></div>
 <div style="border-top:1px solid rgba(255,255,255,.09);margin:16px 0 14px"></div>
@@ -215,22 +259,24 @@ body.pureblack .scrollbox{background:#050505}
 <button id="scansave" disabled onclick="saveScan()" style="display:none">保存勾选并转发</button>
 <div id="scanmsg" style="text-align:center;color:#4ade80;font-size:13px;margin-top:10px"></div>
 <button id="saveswitchbtn" disabled onclick="saveAllPorts()" style="margin-top:14px;background:linear-gradient(135deg,#22c55e,#16a34a)">保存全部端口</button></div>
-<div class="card"><h2><span class="ic">➕</span>自定义端口<button class="refreshbtn" onclick="loadPortCfg(true)">↻ 刷新</button></h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">把手机某个端口转发到服务器，服务器不用手动配。</p>
+<div class="card" data-subcat="1-custom" style="display:none"><h2><span class="ic">➕</span>自定义端口</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">把手机某个端口转发到服务器，服务器不用手动配。</p>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
 <input id="plocal" type="number" placeholder="手机端口" style="padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.3);color:#fff">
 <input id="premote" type="number" placeholder="服务器端口" style="padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.3);color:#fff">
 </div><button id="addportbtn" disabled onclick="addPort()">添加转发</button>
 <pre id="portlist"></pre></div>
-</div><div class="page gated" id="page2"><div class="card"><h2><span class="ic">🖥️</span>远程控制<button class="refreshbtn" onclick="shot()">↻ 刷新</button></h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">点截图查看屏幕，点截图任意位置手机同步点按。</p>
+</div><div class="page gated" id="page2"><div class="subnav" id="subnav2"><button class="active" data-sub="screen" onclick="showSub(2,'screen',this)">画面</button><button data-sub="tools" onclick="showSub(2,'tools',this)">工具</button></div>
+<div class="card" data-subcat="2-screen"><h2><span class="ic">🖥️</span>远程控制</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">点截图查看屏幕，点截图任意位置手机同步点按。</p>
 <div class="grid"><button onclick="shot()">截图</button><button id="livebtn" onclick="liveShot()" style="background:linear-gradient(135deg,#22c55e,#16a34a)">实时画面</button></div><img id="shotimg" style="width:100%;border-radius:12px;margin-top:10px;display:none" onclick="tapShot(event)"><button id="shotclose" onclick="stopLive()" style="display:none;margin-top:10px;background:linear-gradient(135deg,#64748b,#475569)">收回画面</button><div class="livebar" id="livebar"><span>● 实时画面</span><span id="livefps"></span></div><div id="shotmsg" style="text-align:center;color:#f87171;font-size:13px;margin-top:10px"></div>
 <div class="grid" style="margin-top:10px"><button onclick="key('KEYCODE_BACK')">返回</button><button onclick="key('KEYCODE_HOME')">主页</button></div></div>
-<div class="card"><h2><span class="ic">🧰</span>工具</h2><div class="grid">
+<div class="card" data-subcat="2-tools" style="display:none"><h2><span class="ic">🧰</span>工具</h2><div class="grid">
 <button onclick="tool('wake')" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)">唤醒屏幕</button>
 </div><pre id="toolout"></pre></div>
 </div><div class="page gated" id="page3">
-<div class="toolnav"><button class="toolnavbtn active" data-cat="look" onclick="showToolCat('look',this)">🎨 外观</button><button class="toolnavbtn" data-cat="safe" onclick="showToolCat('safe',this)">🔐 权限</button><button class="toolnavbtn" data-cat="file" onclick="showToolCat('file',this)">📁 文件文字</button><button class="toolnavbtn" data-cat="check" onclick="showToolCat('check',this)">🔔 提醒检查</button><button class="toolnavbtn" data-cat="server" onclick="showToolCat('server',this)">🔁 服务器</button></div>
+<div class="toolnav"><button class="toolnavbtn active" data-cat="look" onclick="showToolCat('look',this)">🎨 外观</button><button class="toolnavbtn" data-cat="safe" onclick="showToolCat('safe',this)">🔐 权限</button><button class="toolnavbtn" data-cat="file" onclick="showToolCat('file',this)">📁 文件</button><button class="toolnavbtn" data-cat="check" onclick="showToolCat('check',this)">🔔 提醒检查</button><button class="toolnavbtn" data-cat="update" onclick="showToolCat('update',this)">⬆️ 更新</button><button class="toolnavbtn" data-cat="relay" onclick="showToolCat('relay',this)">☁️ 中转</button><button class="toolnavbtn" data-cat="server" onclick="showToolCat('server',this)">🔁 服务器管理</button></div>
 <div class="toolcat" id="cat-look"><span class="tc-ic">🎨</span>外观 <small>界面长什么样</small></div>
 <div class="card" id="theme-settings"><h2><span class="ic">🎨</span>主题设置</h2>
+<div class="theme-row"><span>预设主题</span></div><div class="preset-row" id="theme-presets" style="padding:4px 0 10px"></div>
 <div class="theme-row"><span>界面风格</span><select id="theme-style" onchange="setTheme('style',this.value)"><option value="material3">Material3</option><option value="miuix">Miuix</option></select></div>
 <div class="theme-row"><span>深色使用纯黑背景</span><input type="checkbox" class="theme-sw" id="theme-black" onchange="setTheme('black',this.checked)"></div>
 <div class="theme-row"><span>使用 Monet 取色</span><input type="checkbox" class="theme-sw" id="theme-monet" onchange="setTheme('monet',this.checked)"></div>
@@ -238,57 +284,55 @@ body.pureblack .scrollbox{background:#050505}
 <div class="theme-row"><span>模糊效果</span><input type="checkbox" class="theme-sw" id="theme-blur" onchange="setTheme('blur',this.checked)"></div>
 <div id="thememsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px">改完立即生效，下次打开自动恢复</div></div>
 <div class="toolcat" id="cat-safe"><span class="tc-ic">🔐</span>权限与安全 <small>给 Muse 多大权限</small></div>
-<div class="card"><h2><span class="ic">🔑</span>Root 命令通道<button class="refreshbtn" onclick="loadRootToggle()">↻ 刷新</button></h2>
+<div class="card"><h2><span class="ic">🔑</span>Root 命令通道</h2>
 <p style="color:#94a3b8;font-size:13px;line-height:1.7;margin:0 0 12px">默认关。开了之后，Muse 能以最高权限（root）在手机上执行命令：看模块目录、改 /data 等非系统文件都能做；系统文件（/system、/vendor 等分区）只读，写、删、改会被直接拦截，只能看不能动。关了就只有普通权限。每次执行的命令都会记进日志，方便你监督。</p>
 <label class="row" style="cursor:pointer"><span>允许 Muse 以 root 执行命令</span><input type="checkbox" id="rootck" onchange="toggleRoot(this)" style="width:24px;height:24px;flex:none"></label>
 <div id="rootmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px">读取中…</div></div>
-<div class="toolcat" id="cat-file"><span class="tc-ic">📁</span>文件与文字 <small>传文件、复制粘贴</small></div>
-<div class="card"><h2><span class="ic">📁</span>文件传输<button class="refreshbtn" onclick="listFiles()">↻ 刷新</button></h2>
+<div class="toolcat" id="cat-file"><span class="tc-ic">📁</span>文件 <small>电脑和手机传文件</small></div>
+<div class="card"><h2><span class="ic">📁</span>文件传输</h2>
 <p style="color:#94a3b8;font-size:13px;margin:0 0 12px;line-height:1.7">这是给<b>电脑浏览器</b>打开这个界面时用的：在电脑上把文件传进手机，或把手机里的文件传到电脑。<br>在手机上打开时不用这里——文件本来就在手机里。<br>不限大小，看下面的总进度条；大文件会慢，传的时候别关页面。</p>
 <input id="fileup" type="file" style="margin-bottom:10px">
 <button id="fileupbtn" onclick="uploadFile()">电脑文件传到手机</button>
 <input id="filedownpath" placeholder="手机文件路径，如 /sdcard/Download/Muse/a.txt" style="margin:10px 0">
 <div class="grid"><button onclick="downloadFile()">手机文件传到电脑</button><button onclick="listFiles()" style="background:linear-gradient(135deg,#64748b,#475569)">看 Muse 文件夹里的文件</button></div>
 <div id="filemsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px"></div><div id="filelist" class="scrollbox"></div></div>
-<div class="card"><h2><span class="ic">📋</span>剪贴板同步</h2>
-<p style="color:#94a3b8;font-size:13px;margin:0 0 12px">读取手机剪贴板，或把下面文字写入手机剪贴板。系统不支持时会明说，不假装成功。</p>
-<textarea id="cliptext" rows="4" placeholder="要同步的文字" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.3);color:#fff;margin-bottom:10px"></textarea>
-<div class="grid"><button onclick="clipRead()">读手机剪贴板</button><button onclick="clipWrite()">写入手机剪贴板</button></div>
-<div id="clipmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px"></div></div>
 <div class="toolcat" id="cat-check"><span class="tc-ic">🔔</span>提醒与检查 <small>通知记录、手机状态</small></div>
-<div class="card"><h2><span class="ic">🔔</span>通知转发<button class="refreshbtn" onclick="loadNotify()">↻ 刷新</button></h2>
+<div class="card"><h2><span class="ic">🔔</span>通知转发</h2>
 <p style="color:#94a3b8;font-size:13px;line-height:1.7;margin:0 0 12px">默认关。开了之后每 15 秒把新通知（应用、标题、内容）记到手机日志，Muse 经隧道能读到，方便提醒你。只存手机本地，最多保留约 500 条；关了立即停。下面的记录按应用归类，点应用名展开/收起。</p>
 <label class="row" style="cursor:pointer"><span>开启通知转发记录</span><input type="checkbox" id="notifyck" onchange="toggleNotify(this)" style="width:24px;height:24px;flex:none"></label>
 <div class="grid" style="margin-top:10px"><button onclick="loadNotify()">看最近的通知</button><button onclick="clearNotify()" style="background:linear-gradient(135deg,#64748b,#475569)">清空通知记录</button></div>
 <div id="notifymsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px">读取中…</div><div id="notifylist" class="scrollbox"></div></div>
-<div class="card"><h2><span class="ic">🩺</span>一键诊断<button class="refreshbtn" onclick="diag()">↻ 刷新</button></h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">综合看隧道、内存、电量和温度。哪项读不到会明说「无法判断」，不会假装正常。</p><button id="diagbtn" onclick="diag()">开始诊断</button><pre id="diagout"></pre></div>
-<div class="toolcat" id="cat-server"><span class="tc-ic">🔁</span>更新与服务器 <small>热更新、换服务器、卸载</small></div>
-<div class="card"><h2><span class="ic">⬆️</span>热更新（不用重启手机）<button class="refreshbtn" onclick="hotCheck()">↻ 刷新</button></h2>
+<div class="card"><h2><span class="ic">🩺</span>一键诊断</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">综合看隧道、内存、电量和温度。哪项读不到会明说「无法判断」，不会假装正常。</p><button id="diagbtn" onclick="diag()">开始诊断</button><pre id="diagout"></pre></div>
+<div class="toolcat" id="cat-update"><span class="tc-ic">⬆️</span>更新 <small>热更新，不用重启手机</small></div>
+<div class="card"><h2><span class="ic">⬆️</span>热更新（不用重启手机）</h2>
 <p style="color:#94a3b8;font-size:13px;margin:0 0 12px;line-height:1.7">以后出新版不用在管理器里刷、不用重启手机：把新版安装包放进 Download，点下面按钮，自动覆盖新版并重启服务，装完立刻生效。认证和端口设置都保留；新版起不来会自动回滚旧版。</p>
 <div class="row"><span class="k">当前版本</span><span id="hotcur">读取中…</span></div>
 <div class="row"><span class="k">Download 最新安装包</span><span id="hotzip">读取中…</span></div>
 <button id="hotbtn" onclick="hotUpdate()" style="margin-top:10px">热更新到最新安装包</button>
 <div id="hotmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px"></div></div>
-<div class="card"><h2><span class="ic">☁️</span>Cloudflare 中转（可选）<button class="refreshbtn" onclick="loadRelay()">↻ 刷新</button></h2>
+<div class="toolcat" id="cat-relay"><span class="tc-ic">☁️</span>中转 <small>反复断线时走 Cloudflare</small></div>
+<div class="card"><h2><span class="ic">☁️</span>Cloudflare 中转（可选）</h2>
 <p style="color:#94a3b8;font-size:13px;margin:0 0 12px;line-height:1.7">默认关，手机直连你的服务器。开了之后改走 Cloudflare 中转：手机连中转域名，Cloudflare 再转给你的服务器。移动网络出口老换、回程丢包导致隧道反复断时，中转通常稳得多；代价是多一跳、延迟高一点。<br><b>开之前先确认两件事</b>，不然连不上：① 这个域名在 Cloudflare 开了代理（橙色云朵）并指向你的服务器；② 服务器隧道服务监听在 Cloudflare 支持的 HTTPS 端口上（443 / 8443 / 2087 / 2096 / 2053 / 2083，部署时隧道端口就填那个），或者服务器上跑了 cloudflared 把域名转到隧道服务。域名填错保存后会改走直连并明说，不会把隧道弄断。</p>
 <label class="row" style="cursor:pointer"><span>开启 Cloudflare 中转</span><input type="checkbox" id="relayck" style="width:24px;height:24px;flex:none"></label>
 <input id="relayhost" placeholder="中转域名，如 tunnel.example.com" style="margin:10px 0">
 <div class="grid" style="margin-bottom:10px"><label style="color:#94a3b8;font-size:13px">中转端口（默认 443）<input id="relayport" type="number" value="443" placeholder="默认端口 443" style="margin-top:6px"></label></div>
 <button id="relaysavebtn" onclick="saveRelay()">保存中转设置</button>
 <div id="relaymsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px">读取中…</div></div>
-<div class="card"><h2><span class="ic">🔁</span>换服务器</h2>
+<div class="toolcat" id="cat-server"><span class="tc-ic">🔁</span>服务器管理 <small>换服务器、卸载，平时不用点</small></div>
+<div class="card"><h2><span class="ic">⚠️</span>危险操作（折叠）</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">换服务器和卸载都在这里，平时不用打开。点下面展开，操作前都会二次确认。</p><button class="foldhead" id="dangerfoldbtn" onclick="toggleDanger()">展开换服务器 / 卸载 ▾</button><div class="foldbody" id="dangerbody" style="margin-top:14px">
+<h2 style="font-size:15px"><span class="ic">🔁</span>换服务器</h2>
 <p style="color:#94a3b8;font-size:13px;margin:0 0 12px">换一台服务器用：只清手机里的认证和隧道密钥，端口开关和转发设置保留，清完回四步向导重新认证。旧服务器上的隧道服务不会停，要停用下面「卸载服务器」。</p>
 <button id="changesrvbtn" onclick="changeServer()">换一台服务器</button>
-<div id="changesrvmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px"></div></div>
-<div class="card"><h2><span class="ic">🗑️</span>卸载服务器</h2>
+<div id="changesrvmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px"></div>
+<div style="border-top:1px solid rgba(255,255,255,.09);margin:16px 0 14px"></div><h2 style="font-size:15px"><span class="ic">🗑️</span>卸载服务器</h2>
 <p style="color:#94a3b8;font-size:13px;margin:0 0 12px">不用这个模块了：服务器登录你的服务器，停掉隧道服务，删掉它的服务和配置，然后清除手机里的认证信息。服务器上其他东西不动。需要再填一次 服务器密码（手机里不存密码）。</p>
 <input id="unsrv" placeholder="服务器地址（IP 或域名）" style="margin-bottom:10px">
 <div class="grid" style="margin-bottom:10px"><label style="color:#94a3b8;font-size:13px">默认端口<input id="unsshport" type="number" value="22" placeholder="默认端口 22" style="margin-top:6px"></label><label style="color:#94a3b8;font-size:13px">默认用户名<input id="unuser" value="root" placeholder="默认用户名 root" style="margin-top:6px"></label></div>
 <input id="unpass" type="password" placeholder="服务器密码" style="margin-bottom:10px">
 <button id="uninstallbtn" onclick="uninstallServer()" style="background:linear-gradient(135deg,#ef4444,#dc2626)">卸载服务器端并清除认证</button>
 <div id="uninstallmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin-top:10px"></div>
-<pre id="uninstalllog"></pre></div>
-</div><div class="page gated" id="page4"><div class="card"><h2><span class="ic">📜</span>日志<button class="refreshbtn" onclick="loadLog()">↻ 刷新</button></h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">最近发生了什么，用人话记在这里；出问题时复制发给 Muse 看。</p><div class="grid"><button onclick="loadLog()">刷新日志</button><button onclick="copyLog()" style="background:linear-gradient(135deg,#64748b,#475569)">复制日志</button></div><div id="logmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin:10px 0"></div><pre id="log" style="max-height:55vh;overflow:auto">加载中…</pre></div>
+<pre id="uninstalllog"></pre></div></div>
+</div><div class="page gated" id="page4"><div class="card"><h2><span class="ic">📜</span>日志</h2><p style="color:#94a3b8;font-size:13px;margin:0 0 12px">最近发生了什么，用人话记在这里；出问题时复制发给 Muse 看。</p><div class="grid"><button onclick="loadLog()">刷新日志</button><button onclick="copyLog()" style="background:linear-gradient(135deg,#64748b,#475569)">复制日志</button></div><div id="logmsg" style="text-align:center;color:#9fb0d0;font-size:13px;margin:10px 0"></div><pre id="log" style="max-height:55vh;overflow:auto">加载中…</pre></div>
 </div><div class="page gated" id="page5"><div class="card"><h2><span class="ic">📖</span>使用说明</h2>
 <p class="desc2">第一次用，按下面流程走完四步；之后打开直接进主界面。</p>
 <div class="flow">
@@ -302,14 +346,14 @@ body.pureblack .scrollbox{background:#050505}
 <div class="fbox"><div class="ft">● 状态</div><div class="fd">连没连上、哪些服务通<br>重启 / 停止 / 仅 WiFi</div></div>
 <div class="fbox"><div class="ft">⇄ 连接</div><div class="fd">谁连着手机、连接历史<br>勾选要转发的服务</div></div>
 <div class="fbox"><div class="ft">◎ 控制</div><div class="fd">截图、实时画面<br>点画面 = 点手机</div></div>
-<div class="fbox"><div class="ft">⚙ 工具</div><div class="fd">主题、文件、剪贴板、通知、诊断<br>最高权限开关（默认关）</div></div>
+<div class="fbox"><div class="ft">⚙ 工具</div><div class="fd">主题、文件、通知、诊断<br>最高权限开关（默认关）</div></div>
 <div class="fbox"><div class="ft">☰ 日志</div><div class="fd">出问题时看这里<br>可刷新、复制</div></div>
-<div class="fbox"><div class="ft">🛡 安全</div><div class="fd">未知服务别开转发<br>不用了在工具页卸载</div></div>
+<div class="fbox"><div class="ft">🛡 安全</div><div class="fd">未知服务别开转发<br>不用了在工具页「服务器管理」卸载</div></div>
 </div>
-<p class="desc2" style="margin:14px 0 0">升级不用重启手机：新版安装包放进 Download，到工具页点「热更新」，装完立刻生效。</p>
+<p class="desc2" style="margin:14px 0 0">升级不用重启手机：新版安装包放进 Download，到工具页「更新」分类点「热更新」，装完立刻生效。</p>
 <p class="desc2" style="margin:8px 0 0">模块列表点「执行」可在浏览器打开本界面（链接 2 小时有效，过期重新点执行，别把链接发给别人）；点「打开」是在管理器里打开。</p>
 <p class="desc2" style="margin:8px 0 0">隧道稳定性：心跳保活（10 秒一次，保住移动网络映射）、断线快速重连（2 秒起、最多等 30 秒）、切 WiFi/流量立刻用新网络重拨、连接假死 60 秒自动重拨。</p>
-<p class="desc2" style="margin:8px 0 0">反复断线（移动出口老换、回程丢包）可在工具页开「Cloudflare 中转」：手机改连中转域名，Cloudflare 转给你的服务器，通常稳得多，延迟高一点。开之前域名要先在 Cloudflare 开代理指向服务器，源站端口要是 Cloudflare 支持的 HTTPS 端口。</p>
+<p class="desc2" style="margin:8px 0 0">反复断线（移动出口老换、回程丢包）可在工具页「中转」分类开「Cloudflare 中转」：手机改连中转域名，Cloudflare 转给你的服务器，通常稳得多，延迟高一点。开之前域名要先在 Cloudflare 开代理指向服务器，源站端口要是 Cloudflare 支持的 HTTPS 端口。</p>
 <p class="desc2" style="margin:8px 0 0">连不上时：先看状态页 → 再看日志 → 还不行开飞行模式重连，或把服务器地址加到代理直连。</p>
 </div></div>
 <script>
@@ -537,7 +581,7 @@ function addrLoopbackOk(addr){
  const a=String(addr||'');
  return a==='*'||a==='0.0.0.0'||a==='[::]'||a==='::'||a==='127.0.0.1'||a==='[::1]'||a==='::1';
 }
-const STATE_LABEL={connected:'隧道已连接',connecting:'隧道连接中…',stopped:'隧道已停止',waiting_wifi:'等 WiFi 连接',unauthenticated:'未认证',unknown:'隧道状态读不到，点刷新重试'};
+const STATE_LABEL={connected:'隧道已连接',connecting:'隧道连接中…',stopped:'隧道已停止',waiting_wifi:'等 WiFi 连接',unauthenticated:'未认证',unknown:'隧道状态读不到，切到别的分类再切回来重试'};
 function stateLabel(st){return STATE_LABEL[st]||st;}
 // 真状态只认 service.sh 原子写的 muse-tunnel.status 的 state
 // （stopped|waiting_wifi|unauthenticated|connecting|connected），不再靠进程/连接表猜；
@@ -576,7 +620,7 @@ async function retryGen(){
  else showGenWarn('隧道配置还是生成/重启失败'+errSnippet(r)+'。可以重试，或换服务器重新走四步向导。');
  setTimeout(load,1500);
 }
-function gotoChangeServer(){showTabByIndex(3);setTimeout(()=>{const b=document.getElementById('changesrvbtn');if(b)b.scrollIntoView({behavior:'smooth',block:'center'});},100);}
+function gotoChangeServer(){showTabByIndex(3);showToolCat('server');const db=document.getElementById('dangerbody');if(db&&!db.classList.contains('open'))toggleDanger();setTimeout(()=>{const b=document.getElementById('changesrvbtn');if(b)b.scrollIntoView({behavior:'smooth',block:'center'});},100);}
 async function checkAuth(){
  const note=document.getElementById('authnote'),retry=document.getElementById('authretry');
  for(let attempt=0;attempt<3;attempt++){
@@ -819,7 +863,7 @@ function showToolCat(cat,btn){CUR_TOOLCAT=cat;document.querySelectorAll('.toolna
  for(const el of page.children){if(el.classList.contains('toolnav'))continue;
   if(el.classList.contains('toolcat'))cur=el.id.replace('cat-','');
   el.style.display=(cur===cat)?'':'none';}
- if(typeof AUTHED!=='undefined'&&AUTHED){if(cat==='safe')loadRootToggle();else if(cat==='check')loadNotify();else if(cat==='server'){hotCheck();loadRelay();}}}
+ if(typeof AUTHED!=='undefined'&&AUTHED){if(cat==='safe')loadRootToggle();else if(cat==='check')loadNotify();else if(cat==='file')listFiles();else if(cat==='update')hotCheck();else if(cat==='relay')loadRelay();}}
 function execFull(cmd,ms){return new Promise(res=>{let done=false;const cb='cb'+Date.now()+Math.floor(Math.random()*99999);
  const finish=v=>{if(done)return;done=true;delete window[cb];res(v);};
  window[cb]=(code,out,err)=>finish({code:code,out:out||'',err:err||'',chanErr:(code===-1&&String(err||'').startsWith('__ERR__'))?err:undefined});
@@ -1009,7 +1053,7 @@ async function tool(t){
 async function loadAdb(){
  if(ADB_BUSY||!AUTHED)return;ADB_BUSY=true;try{
  const raw=await exec("ss -tn 2>/dev/null | grep ':5555' | grep ESTAB",5000);
- if(execBad(raw)){document.getElementById('adbconns').innerHTML='<div class="row"><span class="k">连接状态读不到，点刷新重试</span></div>';}
+ if(execBad(raw)){document.getElementById('adbconns').innerHTML='<div class="row"><span class="k">连接状态读不到，切到别的分类再切回来重试</span></div>';}
  else{
   const peers=[...new Set(raw.trim().split('\n').filter(Boolean).map(l=>{const m=l.match(/(\d+\.\d+\.\d+\.\d+)/g);return m?m[m.length-1]:'';}))];
   document.getElementById('adbconns').innerHTML=peers.length?peers.map(ip=>'<div class="row"><span>'+esc(ip==='127.0.0.1'?'Muse（隧道）':ip)+'</span><span class="badge">已连接</span></div>').join(''):'暂无连接';
@@ -1146,41 +1190,6 @@ async function listFiles(){
  box.innerHTML=rows.length?rows.join(''):'<div class="srow">Muse 文件夹是空的</div>';
  box.scrollTop=0;
 }
-async function clipRead(){
- const msg=document.getElementById('clipmsg');msg.style.color='#9fb0d0';msg.textContent='读取中…';
- // 先试界面自己的剪贴板（管理器/浏览器里就是手机剪贴板），不行再走系统命令
- try{
-  if(navigator.clipboard&&navigator.clipboard.readText){
-   const t=await navigator.clipboard.readText();
-   document.getElementById('cliptext').value=t;
-   msg.style.color='#4ade80';msg.textContent=t?'✅ 已读到手机剪贴板':'✅ 手机剪贴板是空的';return;
-  }
- }catch(e){}
- const r=await exec('sh /data/adb/modules/muse-phone/clipboard.sh get',15000);
- if(execBad(r)||r.startsWith('CLIP_UNSUPPORTED')){msg.style.color='#f87171';msg.textContent='❌ 读不到：这台手机不让后台读剪贴板，先在手机上复制一次再试，或手动粘贴到上面框里';return;}
- document.getElementById('cliptext').value=r.replace(/\n$/,'');
- msg.style.color='#4ade80';msg.textContent='✅ 已读到手机剪贴板';
-}
-async function clipWrite(){
- const msg=document.getElementById('clipmsg'),t=document.getElementById('cliptext').value;
- msg.style.color='#9fb0d0';msg.textContent='写入中…';
- try{
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-   await navigator.clipboard.writeText(t);
-   msg.style.color='#4ade80';msg.textContent='✅ 已写入手机剪贴板，去别的应用粘贴试试';return;
-  }
- }catch(e){}
- try{ // 老办法：选中框里的文字执行复制（点按钮触发，一般能成）
-  const ta=document.getElementById('cliptext');ta.focus();ta.select();
-  if(document.execCommand&&document.execCommand('copy')){
-   msg.style.color='#4ade80';msg.textContent='✅ 已写入手机剪贴板，去别的应用粘贴试试';return;
-  }
- }catch(e){}
- const b64=btoa(unescape(encodeURIComponent(t)));
- const r=await execOk("printf %s '"+b64+"' > /data/local/tmp/muse-clip.b64 && sh /data/adb/modules/muse-phone/clipboard.sh set",15000);
- if(!r.ok||String(r.out).includes('CLIP_UNSUPPORTED')){msg.style.color='#f87171';msg.textContent='❌ 写入失败：这台手机不让后台写剪贴板，长按上面框里的文字手动复制';return;}
- msg.style.color='#4ade80';msg.textContent='✅ 已写入手机剪贴板，去别的应用粘贴试试';
-}
 async function loadNotifyToggle(){
  const r=await exec('test -f /data/adb/muse-notify.enabled && echo ON || echo OFF',5000);
  const ck=document.getElementById('notifyck'),msg=document.getElementById('notifymsg');
@@ -1199,7 +1208,7 @@ function appName(pkg){if(APP_NAMES[pkg])return APP_NAMES[pkg];const p=String(pkg
 async function loadNotify(){
  const box=document.getElementById('notifylist');box.innerHTML='<div class="srow">读取中…</div>';
  const r=await exec('tail -300 /data/adb/muse-notifications.log 2>/dev/null',10000);
- if(execBad(r)){box.innerHTML='<div class="srow">读取失败，点卡片右上角刷新重试</div>';return;}
+ if(execBad(r)){box.innerHTML='<div class="srow">读取失败，切到别的分类再切回来重试</div>';return;}
  const lines=r.split('\n').filter(x=>x.trim()).reverse();
  const groups=new Map();let last='';
  for(const line of lines){
@@ -1239,7 +1248,7 @@ async function loadRelay(){
        port=document.getElementById('relayport'),msg=document.getElementById('relaymsg');
  if(!ck)return;
  const r=await exec('cat /data/adb/muse-relay.conf 2>/dev/null',5000);
- if(execBad(r)){msg.style.color='#f87171';msg.textContent='❌ 中转设置读不到，点刷新重试';return;}
+ if(execBad(r)){msg.style.color='#f87171';msg.textContent='❌ 中转设置读不到，切到别的分类再切回来重试';return;}
  const m={};String(r).split('\n').forEach(l=>{const i=l.indexOf('=');if(i>0)m[l.slice(0,i).trim()]=l.slice(i+1).trim();});
  ck.checked=m.enabled==='1';
  if(m.host)host.value=m.host;
@@ -1266,6 +1275,37 @@ async function saveRelay(){
    msg.textContent=ck.checked?'✅ 已保存，走 Cloudflare 中转（'+h+'），隧道重连中，看状态页连接方式':'✅ 已保存，改回直连服务器，隧道重连中';
   }else{msg.style.color='#f87171';msg.textContent=saveFailText(r);}
  }finally{btn.disabled=false;setTimeout(load,1500);}
+}
+
+const CUR_VERSION='v5.7';
+function verNum(v){const m=String(v||'').match(/(\d+)\.(\d+)(?:\.(\d+))?/);return m?(+m[1])*10000+(+m[2])*100+(+(m[3]||0)):-1;}
+let VER_CHECKING=false;
+async function checkLatest(){
+ if(VER_CHECKING)return;VER_CHECKING=true;
+ const msg=document.getElementById('vermsg'),badge=document.getElementById('verBadge');
+ if(msg){msg.style.color='#9fb0d0';msg.textContent='正在检测最新版本…';}
+ if(badge)badge.textContent=CUR_VERSION+' · 检测中…';
+ try{
+  const r=await exec('sh /data/adb/modules/muse-phone/versioncheck.sh',90000);
+  const m=String(r||'').match(/latest=(v[\d.]+)/);
+  if(execBad(r)||!m)throw new Error('no latest');
+  const latest=m[1];
+  if(verNum(latest)>verNum(CUR_VERSION)){
+   if(msg){msg.style.color='#fbbf24';msg.textContent='有新版 '+latest+'（当前 '+CUR_VERSION+'）。把新版安装包放进 Download，到工具页「更新」分类点热更新，不用重启手机。';}
+   if(badge)badge.textContent=CUR_VERSION+' · 有新版 '+latest;
+  }else{
+   if(msg){msg.style.color='#4ade80';msg.textContent='✅ 已是最新版本 '+CUR_VERSION+'（线上最新 '+latest+'）';}
+   if(badge)badge.textContent=CUR_VERSION+' · 已是最新';
+  }
+ }catch(e){
+  if(msg){msg.style.color='#9fb0d0';msg.textContent='暂时没测出来，稍后再点一次试试。';}
+  if(badge)badge.textContent=CUR_VERSION+' · 点检测更新';
+ }finally{VER_CHECKING=false;}
+}
+function toggleDanger(){
+ const b=document.getElementById('dangerbody'),btn=document.getElementById('dangerfoldbtn');
+ if(!b)return;const open=b.classList.toggle('open');
+ if(btn)btn.textContent=open?'收起换服务器 / 卸载 ▴':'展开换服务器 / 卸载 ▾';
 }
 async function hotCheck(){
  const r=await exec('sh /data/adb/modules/muse-phone/hotupdate.sh check',10000);
@@ -1504,7 +1544,7 @@ async function saveScan(){
 async function loadRootToggle(){
  const ck=document.getElementById('rootck'),msg=document.getElementById('rootmsg');if(!ck)return;
  const r=await exec('[ -f /data/adb/muse-root.enabled ] && echo on || echo off',5000);
- if(execBad(r)){msg.style.color='#f87171';msg.textContent='状态读不到，点刷新重试';return;}
+ if(execBad(r)){msg.style.color='#f87171';msg.textContent='状态读不到，切到别的分类再切回来重试';return;}
  const on=r.trim()==='on';ck.checked=on;
  msg.style.color=on?'#fbbf24':'#9fb0d0';
  msg.textContent=on?'⚠️ 已开启：Muse 现在能以 root 执行命令':'已关闭：Muse 只有普通权限';
@@ -1555,7 +1595,7 @@ async function loadPortCfg(force){
    const on=swm[d[0]]!==undefined?swm[d[0]]==='1':['adb','adguard','proxy','mihomo'].includes(d[0]);
    return '<label class="row" style="cursor:pointer"><span>'+esc(d[1])+' <span class="k">手机'+esc(d[2])+' → 服务器'+esc(PORTCFG_REMOTES[d[0]])+'</span></span><input type="checkbox" class="swck" value="'+esc(d[0])+'" '+(on?'checked':'')+' style="width:22px;height:22px;flex:none"></label>';}).join('');
   const pl=await exec('cat /data/adb/muse-ports.conf 2>/dev/null');
-  if(execBad(pl))document.getElementById('portlist').textContent='自定义转发读取失败，点卡片右上角刷新重试';
+  if(execBad(pl))document.getElementById('portlist').textContent='自定义转发读取失败，切到别的分类再切回来重试';
   else document.getElementById('portlist').textContent=pl.trim()?('自定义转发:\n'+pl.trim()):'';
   PORTCFG_LOADED=true;
  }finally{
@@ -1765,7 +1805,7 @@ async function uninstallServer(){
 
 /* theme settings */
 const THEME_ACCENTS=[['#6366f1','#0ea5e9','#a855f7'],['#0ea5e9','#22d3ee','#6366f1'],['#22c55e','#84cc16','#14b8a6'],['#f59e0b','#f97316','#ef4444'],['#ec4899','#f472b6','#a855f7'],['#14b8a6','#2dd4bf','#0ea5e9']];
-let THEME={style:'miuix',black:false,monet:false,blur:true,accent:0};
+let THEME={style:'miuix',black:false,monet:false,blur:true,accent:0,preset:0};
 try{const t=JSON.parse(localStorage.getItem('muse-theme')||'{}');if(t&&typeof t==='object')THEME={...THEME,...t};}catch(e){}
 function applyTheme(){
  document.body.classList.toggle('style-material3',THEME.style==='material3');
@@ -1781,10 +1821,51 @@ function applyTheme(){
  const chk=(id,v)=>{const el=document.getElementById(id);if(el)el.checked=!!v;};
  set('theme-style',THEME.style==='material3'?'material3':'miuix');
  chk('theme-black',THEME.black);chk('theme-monet',THEME.monet);chk('theme-blur',THEME.blur);
+ const pr=THEME_PRESETS[Math.min(Math.max(+THEME.preset||0,0),THEME_PRESETS.length-1)];
+ if(pr&&!THEME.black){document.documentElement.style.setProperty('--bg',pr.bg);document.documentElement.style.setProperty('--card',pr.card);}
+ const pbox=document.getElementById('theme-presets');
+ if(pbox){pbox.innerHTML='';THEME_PRESETS.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.className='preset-btn'+(i===+THEME.preset?' sel':'');b.textContent=x.name;const c=THEME_ACCENTS[x.accent];b.style.background=x.btn?x.btn:'linear-gradient(135deg,'+c[1]+','+c[0]+')';if(x.btn)b.style.borderColor='rgba(255,255,255,.4)';b.onclick=()=>applyPreset(i);pbox.appendChild(b);});}
  const box=document.getElementById('theme-accents');
  if(box){box.innerHTML='';THEME_ACCENTS.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.className='accent-dot'+(i===+THEME.accent?' sel':'');b.style.background='linear-gradient(135deg,'+c[1]+','+c[0]+','+c[2]+')';b.title='强调色 '+(i+1);b.onclick=()=>setTheme('accent',i);box.appendChild(b);});}
 }
 function setTheme(k,v){THEME[k]=v;try{localStorage.setItem('muse-theme',JSON.stringify(THEME));}catch(e){}applyTheme();const m=document.getElementById('thememsg');if(m)m.textContent='✅ 已生效，下次打开自动恢复';}
-applyTheme();
+
+/* v5.6 subcategories: only current subcategory shown */
+function showSub(page,sub,btn){
+ document.querySelectorAll('[data-subcat^="'+page+'-"]').forEach(el=>{el.style.display=(el.dataset.subcat===page+'-'+sub)?'':'none';});
+ const nav=document.getElementById('subnav'+page);
+ if(nav)nav.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.sub===sub));
+ if(page===1&&sub==='who'&&AUTHED)loadAdb();
+ if(page===1&&sub==='ports'&&AUTHED&&!PORTCFG_LOADED)loadPortCfg();
+}
+/* v5.6 long descriptions folded by default */
+function foldLongDesc(){
+ document.querySelectorAll('.card > p').forEach(p=>{
+  if(p.dataset.folded)return;
+  const txt=(p.textContent||'').trim();
+  if(txt.length<90)return;
+  p.dataset.folded='1';p.classList.add('descfold');
+  const b=document.createElement('button');b.type='button';b.className='descbtn';b.textContent='说明 ▾';
+  b.onclick=()=>{const open=p.classList.toggle('open');b.textContent=open?'收起说明 ▴':'说明 ▾';};
+  p.parentNode.insertBefore(b,p);
+ });
+}
+/* v5.6 preset themes */
+const THEME_PRESETS=[
+ {name:'深空蓝',accent:0,black:false,monet:false,bg:'#0d1117',card:'#161b22'},
+ {name:'纯黑',accent:0,black:true,monet:false,bg:'#000000',card:'#0b0b0d',btn:'#000000'},
+ {name:'墨绿',accent:2,black:false,monet:true,bg:'#0a1410',card:'#122019'},
+ {name:'暖橙',accent:3,black:false,monet:true,bg:'#171008',card:'#211810'},
+ {name:'紫粉',accent:4,black:false,monet:true,bg:'#150d1c',card:'#1f1529'},
+ {name:'青蓝',accent:5,black:false,monet:true,bg:'#08151a',card:'#0f2029'}
+];
+function applyPreset(i){
+ const pr=THEME_PRESETS[i];if(!pr)return;
+ THEME.preset=i;THEME.accent=pr.accent;THEME.black=pr.black;THEME.monet=pr.monet;
+ try{localStorage.setItem('muse-theme',JSON.stringify(THEME));}catch(e){}
+ applyTheme();
+ const m=document.getElementById('thememsg');if(m)m.textContent='✅ 已换成「'+pr.name+'」，下次打开自动恢复';
+}
+applyTheme();foldLongDesc();
 showToolCat('look');checkAuth();setInterval(()=>{if(!AUTHED)return;if(CUR_TAB===0)load();else if(CUR_TAB===1)loadAdb();else if(CUR_TAB===4)loadLog();},5000);
 </script></body></html>
